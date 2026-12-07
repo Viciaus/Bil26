@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.12';
+const APP_VERSION='21.8.13';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -5870,7 +5870,8 @@ function renderV12Home(){
   const saving=(typeof realSavingForMonth==='function'&&name)?realSavingForMonth(name,k):Math.max(0,income-expenses);
   const f=v106Forecast();
   const set=(id,val)=>{const e=document.getElementById(id);if(e)e.textContent=val};
-  set('v12-net-worth',eur(total));set('v12-personal-worth',eur(p));set('v12-shared-worth',eur(sh));
+  const wealthMoney=document.documentElement.dataset.bilLayout==='classic'?eur:bilOverviewMoney;
+  set('v12-net-worth',wealthMoney(total));set('v12-personal-worth',wealthMoney(p));set('v12-shared-worth',wealthMoney(sh));
   set('v12-income',eur(income));set('v12-expenses',eur(expenses));set('v12-saving',eur(saving));
   set('v12-after',income?eur(f.after):'—');set('v12-after-status',income?(f.after>=0?'Coperto':'Da rivedere'):'Dati incompleti');
   const n=document.getElementById('v12-after-note');if(n)n.textContent=`${eur(f.commitments)} di impegni residui registrati`;
@@ -5921,11 +5922,16 @@ function renderBilInboxShortcut(){
   button.hidden=count===0;
   text.textContent=count===1?'1 movimento da verificare':count+' movimenti da verificare';
 }
+function bilOverviewMoney(value){
+  return new Intl.NumberFormat('it-IT',{
+    style:'currency',currency:'EUR',useGrouping:'always',minimumFractionDigits:0,maximumFractionDigits:2
+  }).format(value);
+}
 function renderBilHomeOverview(owner,total,income,expenses){
   const set=(id,value)=>{const element=document.getElementById(id);if(element)element.textContent=value};
   const balance=income-expenses;
-  set('bil-home-income',eur(income));set('bil-home-expenses',eur(expenses));
-  set('bil-home-cashflow',(balance>0?'+':'')+eur(balance));
+  set('bil-home-income',bilOverviewMoney(income));set('bil-home-expenses',bilOverviewMoney(expenses));
+  set('bil-home-cashflow',(balance>0?'+':'')+bilOverviewMoney(balance));
   const cashflow=document.getElementById('bil-home-cashflow');
   if(cashflow)cashflow.dataset.sign=balance>0?'positive':balance<0?'negative':'neutral';
   const budget=Math.max(0,Number(state.monthlyBudget)||0);
@@ -5935,7 +5941,7 @@ function renderBilHomeOverview(owner,total,income,expenses){
   set('bil-budget-action',budget?'Modifica':'Imposta');
   if(budget){
     const remaining=budget-expenses;
-    set('bil-budget-copy',`${remaining<0?'Sforato di '+eur(-remaining):eur(remaining)+' residui'} · ${eur(expenses)} su ${eur(budget)} di quota personale`);
+    set('bil-budget-copy',`${remaining<0?'Sforato di '+bilOverviewMoney(-remaining):bilOverviewMoney(remaining)+' residui'} · ${bilOverviewMoney(expenses)} su ${bilOverviewMoney(budget)} di quota personale`);
     if(detail)detail.dataset.over=String(remaining<0);
   }
   const history=owner?monthlySeriesFromSnapshots(owner,12):[];
@@ -5947,14 +5953,14 @@ function renderBilHomeOverview(owner,total,income,expenses){
     if(baseline){
       const common=state.commonSnapshots.find(row=>row.month===baseline.month);
       const delta=total-baseline.value-Number(common.value);
-      change.textContent=`${delta>0?'+':''}${eur(delta)} da ${monthLabel(baseline.month,true)}`;
+      change.textContent=`${delta>0?'+':''}${bilOverviewMoney(delta)} da ${monthLabel(baseline.month,true)}`;
     }
   }
   const settlementButton=document.getElementById('bil-home-settlement');
   if(settlementButton){
     const settlement=owner?netSettlement():null;
     settlementButton.hidden=!settlement?.amount;
-    if(settlement?.amount)set('bil-home-settlement-amount',eur(settlement.amount));
+    if(settlement?.amount)set('bil-home-settlement-amount',bilOverviewMoney(settlement.amount));
   }
   renderBilInboxShortcut();
 }
@@ -5980,9 +5986,9 @@ function renderBilUpcoming(rows){
   const {upcoming,confirmed,estimated}=bilUpcomingWindow([...distinct,...scheduled].sort((a,b)=>a.date.localeCompare(b.date)));
   sums.hidden=!upcoming.length;
   document.getElementById('bil-upcoming-empty').hidden=Boolean(upcoming.length);
-  document.getElementById('bil-upcoming-confirmed').textContent=eur(confirmed);
-  document.getElementById('bil-upcoming-estimated').textContent=eur(estimated);
-  host.innerHTML=upcoming.slice(0,4).map(row=>`<li><time datetime="${escapeHTML(row.date)}">${dateIT(row.date)}</time><div><b>${escapeHTML(row.title||'Impegno')}</b>${row.predicted?'<small>Stima</small>':row.recurring?'<small class="bil-recurring-label">Ricorrente</small>':''}</div><strong data-summary-value>${row.predicted?'≈ ':''}${eur(Number(row.amount)||0)}</strong></li>`).join('');
+  document.getElementById('bil-upcoming-confirmed').textContent=bilOverviewMoney(confirmed);
+  document.getElementById('bil-upcoming-estimated').textContent=bilOverviewMoney(estimated);
+  host.innerHTML=upcoming.slice(0,4).map(row=>`<li><time datetime="${escapeHTML(row.date)}">${dateIT(row.date)}</time><div><b>${escapeHTML(row.title||'Impegno')}</b>${row.predicted?'<small>Stima</small>':row.recurring?'<small class="bil-recurring-label">Ricorrente</small>':''}</div><strong data-summary-value>${row.predicted?'≈ ':''}${bilOverviewMoney(Number(row.amount)||0)}</strong></li>`).join('');
 }
 try{applyBilLayout(localStorage.getItem('bil.layout'))}catch(_){applyBilLayout('overview')}
 const _bil12RenderHome=renderHome;renderHome=function(){_bil12RenderHome();renderV12Home()}
@@ -5999,7 +6005,7 @@ const _bil12SaveCarEntry=saveCarEntry;saveCarEntry=async function(e){await _bil1
 
 
 // BIL 12.6 — native-feeling sheet gestures and keyboard behavior.
-(function initBilMicroUX(){
+;(function initBilMicroUX(){
   let y0=0,x0=0,active=null;
   document.addEventListener('touchstart',e=>{
     const sheet=e.target.closest?.('.sheet.open');
@@ -6020,9 +6026,10 @@ const _bil12SaveCarEntry=saveCarEntry;saveCarEntry=async function(e){await _bil1
 
 /* ===== BIL 12.7 · Revolut-first Inbox ===== */
 function v127InboxReady(x){
-  return !!x && x.status==='pending' && (+x.amount||0)>0 && !!String(x.merchant||'').trim() && !!x.category && x.category!=='Altro';
+  return !!x && x.status==='pending' && inboxEuroAmount(x)>0 && !!String(x.merchant||'').trim() && !!x.category && x.category!=='Altro';
 }
 function v127InboxConfidenceLabel(x){
+  if(foreignInboxCurrency(x)&&!inboxEuroAmount(x))return 'Importo in euro da verificare';
   if(x.confidence==='known') return 'Regola appresa';
   if(v106FindRecurringForInbox(x)) return 'Ricorrente riconosciuta';
   if(v127InboxReady(x)) return 'Proposta BIL';
@@ -6221,7 +6228,7 @@ function toggleWealthPrivacy(e){
 }
 const _v156RenderV12Home=renderV12Home;
 renderV12Home=function(){_v156RenderV12Home();applyWealthPrivacy()}
-(function v156PrivacyInit(){
+;(function v156PrivacyInit(){
   const init=()=>applyWealthPrivacy();
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
