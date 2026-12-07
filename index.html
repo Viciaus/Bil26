@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.11" name="app-version"/>
+<meta content="21.8.12" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,12 +17,13 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.11" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.12" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.11" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.12" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.12" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -59,7 +60,37 @@
     <button onclick="go('movements')"><span>Uscite</span><b id="v12-expenses" data-private-amount>—</b></button>
     <button onclick="go('profile')"><span>Risparmio</span><b id="v12-saving" data-private-amount>—</b></button>
   </div>
+  <div class="bil-modern-only bil-wealth-footer" hidden>
+    <button type="button" class="bil-text-link" onclick="openWealthComparison()">Confronta due mesi <i data-lucide="chevron-right"></i></button>
+    <small id="bil-home-wealth-change" data-summary-value hidden></small>
+  </div>
 </section>
+<div class="bil-modern-only bil-summary" hidden>
+  <section class="bil-surface">
+    <div class="bil-section-head"><h2>Questo mese</h2><button class="bil-text-link" type="button" onclick="go('movements')">Movimenti <i data-lucide="chevron-right"></i></button></div>
+    <dl class="bil-month-grid">
+      <div><dt>Entrate</dt><dd id="bil-home-income" data-summary-value>—</dd></div>
+      <div><dt>Uscite</dt><dd id="bil-home-expenses" data-summary-value>—</dd></div>
+      <div><dt>Saldo</dt><dd id="bil-home-cashflow" data-summary-value>—</dd></div>
+    </dl>
+    <div class="bil-budget">
+      <div class="bil-section-head"><h3>Budget mensile</h3><button class="bil-text-link" type="button" onclick="openBudget()" id="bil-budget-action">Imposta</button></div>
+      <div id="bil-budget-detail" hidden><progress id="bil-budget-progress" aria-label="Quota di budget utilizzata" value="0" max="100"></progress><p id="bil-budget-copy" data-summary-value></p></div>
+    </div>
+  </section>
+  <section class="bil-surface" aria-labelledby="bil-upcoming-title">
+    <div class="bil-section-head"><h2 id="bil-upcoming-title">Prossimi 30 giorni</h2><button class="bil-text-link" type="button" onclick="openAgendaPanel()">Agenda <i data-lucide="chevron-right"></i></button></div>
+    <dl class="bil-upcoming-totals" id="bil-upcoming-totals" hidden>
+      <div><dt>In agenda</dt><dd id="bil-upcoming-confirmed" data-summary-value>—</dd></div>
+      <div><dt>Stimati</dt><dd id="bil-upcoming-estimated" data-summary-value>—</dd></div>
+    </dl>
+    <ul class="bil-upcoming-list" id="bil-upcoming-list"></ul>
+    <p id="bil-upcoming-empty" class="bil-subtle">Nessun impegno in programma.</p>
+  </section>
+  <button class="bil-inbox-action" type="button" id="bil-home-settlement" onclick="openDebtPanel()" hidden><i data-lucide="users-round"></i><span>Da regolare</span><strong id="bil-home-settlement-amount" data-summary-value></strong><i data-lucide="chevron-right"></i></button>
+  <button class="bil-inbox-action" type="button" id="bil-home-inbox" onclick="openInbox()" hidden><i data-lucide="inbox"></i><span id="bil-home-inbox-text"></span><i data-lucide="chevron-right"></i></button>
+</div>
+<button type="button" class="bil-modern-only bil-home-detail-toggle" id="bil-home-detail-toggle" onclick="toggleHomeDetails()" aria-expanded="false" hidden><span>Altri dettagli della Home</span><i data-lucide="chevron-down"></i></button>
 <section class="v12-after-card"><div><span>Dopo gli impegni</span><b id="v12-after">—</b><small id="v12-after-note">Ricorrenti e scadenze ancora da sostenere</small></div><span class="v12-after-status" id="v12-after-status">—</span></section>
 <div class="v12-quick-actions"><button onclick="openAdd('spesa')"><i data-lucide="plus"></i><span>Spesa</span></button><button onclick="openInbox()"><i data-lucide="inbox"></i><span>Inbox</span></button><button onclick="openDeadlineSheet()"><i data-lucide="calendar-plus"></i><span>Scadenza</span></button><button onclick="go('auto')"><i data-lucide="car-front"></i><span>Auto</span></button></div>
 <section class="v179-home-focus" id="v179-home-focus" hidden></section>
@@ -205,6 +236,15 @@
 <div class="v164-movement-summary" id="movement-summary"></div>
 <div class="v199-movement-quick" id="v199-movement-quick" aria-label="Aggiungi rapidamente"></div>
 <div class="search v164-movement-search"><i data-lucide="search"></i><input aria-label="Cerca" id="movement-search" oninput="renderMovements()" placeholder="Cerca movimento, categoria o persona"/></div>
+<details class="bil-modern-only bil-movement-options" id="bil-movement-options" hidden>
+  <summary>Filtra per mese, origine o importo</summary>
+  <div class="bil-movement-fields">
+    <label>Mese<select id="bil-movement-month" onchange="renderMovements()"><option value="">Tutti</option></select></label>
+    <label>Origine<select id="bil-movement-origin" onchange="renderMovements()"><option value="">Tutte</option><option value="revolut">Revolut</option><option value="other">Altri movimenti</option></select></label>
+    <label>Importo minimo<input id="bil-movement-min" type="number" min="0" step="0.01" inputmode="decimal" oninput="renderMovements()" placeholder="€ 0"></label>
+  </div>
+  <button type="button" class="bil-text-link" onclick="resetMovementFilters()">Azzera filtri</button>
+</details>
 <div class="chips v164-movement-chips" id="movement-chips">
 <button class="chip active" data-filter="all" onclick="setMovementFilter(this)">Tutti</button>
 <button class="chip" data-filter="casa" onclick="setMovementFilter(this)">Casa</button>
@@ -216,6 +256,7 @@
 </div>
 <div class="v1626-filter-total" id="movement-filter-total" hidden></div>
 <div class="v178-movement-insight" id="v178-movement-insight" hidden></div>
+<p class="bil-modern-only bil-subtle" id="bil-movement-results" role="status" hidden></p>
 <details class="analysis-card balance-history transfer-history" id="transfer-history" ontoggle="loadAccountTransfers()">
   <summary>Trasferimenti tra conti</summary>
   <button class="secondary" type="button" onclick="openTransferSheet()">Registra trasferimento</button>
@@ -321,8 +362,10 @@
 <div class="analysis-card wealth-history-card">
 <div class="wealth-history-head">
 <div><b id="analysis-history-title">Patrimonio personale</b><small id="analysis-history-quality">Verifico lo storico…</small></div>
+<label class="bil-modern-only bil-range-control" hidden>Periodo <select id="bil-wealth-range" onchange="renderAnalytics()"><option value="6">6 mesi</option><option value="12" selected>12 mesi</option></select></label>
 </div>
 <div class="chartbox-lg"><canvas id="wealthAnalysisChart"></canvas></div>
+<div class="bil-modern-only bil-chart-legend" hidden><span><i class="bil-legend-dot"></i> Snapshot</span><span><i class="bil-legend-triangle"></i> Stima dai dati BIL</span></div>
 <small id="analysis-history-estimate-note" hidden>Triangoli arancioni: stime dai dati BIL. Per i depositi senza uno storico completo si usa l’ultimo saldo registrato come riferimento.</small>
 </div>
 <div class="section-title"><h2>Confronta due mesi</h2></div>
@@ -558,12 +601,22 @@
 <nav aria-label="Navigazione principale" class="dock v162-dock" id="dock">
 <button aria-label="Home" class="active" data-view="home" onclick="go('home',this)"><i data-lucide="house"></i><span>Home</span></button>
 <button aria-label="Movimenti" data-view="movements" onclick="go('movements',this)"><i data-lucide="list-restart"></i><span>Movimenti</span></button>
-<button aria-label="Aggiungi movimento" class="fab v162-fab" onclick="openAdd('spesa')"><i data-lucide="plus"></i><span>Aggiungi</span></button>
+<button aria-label="Aggiungi movimento" class="fab v162-fab" onclick="openBilQuickActions()"><i data-lucide="plus"></i><span>Aggiungi</span></button>
 <button aria-label="Noi" data-view="goals" onclick="go('goals',this)"><i data-lucide="users-round"></i><span>Noi</span></button>
 <button aria-label="Profilo" data-view="profile" id="dock-profile" onclick="go('profile',this)"><i data-lucide="circle-user-round" id="dock-profile-icon"></i><span id="dock-profile-label">Profilo</span></button>
 </nav>
 <button aria-label="Nuovo movimento" class="round floating-add" onclick="openAdd('spesa')"><i data-lucide="plus"></i></button>
 <div class="overlay" id="overlay" onclick="closeSheets()"></div>
+<div class="sheet bil-quick-sheet" id="bil-quick-sheet">
+<div class="handle"></div><h3>Aggiungi</h3>
+<div class="bil-quick-grid">
+  <button type="button" onclick="openAdd('spesa')"><i data-lucide="receipt-text"></i>Spesa</button>
+  <button type="button" onclick="openAdd('entrata')"><i data-lucide="plus-circle"></i>Entrata</button>
+  <button type="button" onclick="openAdd('versamento')"><i data-lucide="piggy-bank"></i>Versamento</button>
+  <button type="button" onclick="openTransferSheet()"><i data-lucide="arrow-left-right"></i>Trasferimento</button>
+  <button type="button" onclick="openAdd('utenza')"><i data-lucide="house-plug"></i>Spesa Casa</button>
+  <button type="button" onclick="openDeadlineSheet()"><i data-lucide="calendar-plus"></i>Scadenza</button>
+</div></div>
 <div class="fullpanel" id="panel-inbox">
 <div class="panel-head"><button aria-label="Chiudi" onclick="closeInbox()"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">BIL Inbox</div><h2>Da verificare</h2></div><button class="text-btn" onclick="selectVisibleInbox()">Seleziona</button></div>
 <div class="panel-body">
@@ -589,7 +642,8 @@
 <form class="form" onsubmit="saveInboxEdit(event)">
 <input id="inbox-edit-id" type="hidden"/>
 <div class="field"><label>Esercente / descrizione</label><input id="inbox-edit-merchant" required type="text"/></div>
-<div class="field"><label>Importo</label><input class="amount-input" id="inbox-edit-amount" inputmode="decimal" min="0.01" required step="0.01" type="number"/></div>
+<div class="field"><label for="inbox-edit-amount">Importo in euro</label><input class="amount-input" id="inbox-edit-amount" inputmode="decimal" min="0.01" required step="0.01" type="number" aria-describedby="inbox-edit-currency"/></div>
+<p class="bil-subtle" id="inbox-edit-currency" hidden></p>
 <div class="field"><label>Categoria</label><select id="inbox-edit-category"></select></div>
 <div class="field"><label>Destinazione</label><select id="inbox-edit-destination" onchange="refreshInboxDestination()"><option value="personal">Personale</option><option value="shared">Noi</option><option value="house">Casa</option><option value="auto">Auto</option></select></div><div class="field" id="inbox-edit-vehicle-field" style="display:none"><label>Auto</label><select id="inbox-edit-vehicle"></select></div>
 <div class="field"><label>Data</label><input id="inbox-edit-date" required type="date"/></div>
@@ -988,6 +1042,7 @@
 <section class="v168-settings-group"><h3>Privacy</h3><div class="v168-settings-card">
 <button type="button" onclick="toggleWealthPrivacy(event);v168SyncSettings()"><span class="v168-setting-icon"><i data-lucide="eye-off"></i></span><span><b>Nascondi importi</b><small>Oscura gli importi sensibili in BIL</small></span><span class="v168-switch" id="v168-privacy-switch" aria-hidden="true"><i></i></span></button>
 <div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="moon-star"></i></span><span><b>Aspetto</b><small>Segue automaticamente l'aspetto di iPhone</small></span><em>Automatico</em></div>
+<button type="button" id="bil-layout-toggle" onclick="toggleBilLayout()" aria-pressed="false"><span class="v168-setting-icon"><i data-lucide="layout-grid"></i></span><span><b>Interfaccia classica</b><small id="bil-layout-caption">Torna alla grafica precedente su questo dispositivo</small></span><i data-lucide="chevron-right"></i></button>
 </div></section>
 <section class="v168-settings-group"><h3>Pianificazione</h3><div class="v168-settings-card">
 <button type="button" onclick="openRecurringManager()"><span class="v168-setting-icon"><i data-lucide="repeat-2"></i></span><span><b>Spese ricorrenti</b><small>Importi, frequenze e prossime scadenze</small></span><i data-lucide="chevron-right"></i></button>
@@ -1000,7 +1055,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.11</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.12</em></div>
 </div></section>
 
 </div></div>
@@ -1025,6 +1080,6 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.11"></script>
+<script src="js/app.js?v=21.8.12"></script>
 </body>
 </html>

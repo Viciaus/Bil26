@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.11';
+const APP_VERSION='21.8.12';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -1485,6 +1485,21 @@ function inboxExternalKey(x){
   if(x?.providerId)return `provider:${String(x.providerId)}`;
   return `fp:${inboxFingerprint(x)}`;
 }
+function foreignInboxCurrency(item){
+  const currency=String(item?.currency||'').trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(currency)&&currency!=='EUR'?currency:'';
+}
+function inboxEuroAmount(item){
+  const value=Number(foreignInboxCurrency(item)?item.amountEUR:item.amount);
+  return Number.isFinite(value)&&value>0?value:0;
+}
+function displayInboxAmount(item){
+  const currency=foreignInboxCurrency(item);
+  if(!currency)return eur(item.amount);
+  const original=new Intl.NumberFormat('it-IT',{style:'currency',currency,currencyDisplay:'code'}).format(Number(item.amount)||0);
+  const converted=inboxEuroAmount(item);
+  return converted?`${eur(converted)} · ${original}`:original;
+}
 function normalizeInboxItem(data){
   const owner=currentLoggedPartner();
   const rawMerchant=String(data.merchant||data.desc||'Movimento').trim()||'Movimento';
@@ -1560,6 +1575,7 @@ async function ignoreOldRevolutInbox(){
 }
 /* BIL 20.4: retired superseded inboxRowHTML implementation. */
 function renderInboxHome(){
+  renderBilInboxShortcut();
   const sec=document.getElementById('home-inbox-section'),list=document.getElementById('home-inbox-list'),sub=document.getElementById('home-inbox-subtitle');
   if(!sec||!list)return;
   const rows=pendingInbox(),visible=rows.length>0;
@@ -1576,7 +1592,10 @@ function renderInboxPanel(){
   if(!list)return;
   const rows=visibleInbox(),all=pendingInbox();
   if(count)count.textContent=all.length;
-  if(total)total.textContent=eur(rows.reduce((a,x)=>a+(+x.amount||0),0));
+  if(total){
+    const pendingCurrency=rows.some(x=>foreignInboxCurrency(x)&&!inboxEuroAmount(x));
+    total.textContent=eur(rows.reduce((a,x)=>a+inboxEuroAmount(x),0))+(pendingCurrency?' · altre valute da verificare':'');
+  }
   document.querySelectorAll('[data-inbox-filter]').forEach(b=>b.classList.toggle('active',b.dataset.inboxFilter===inboxViewFilter));
   list.innerHTML=rows.length?rows.map(x=>inboxRowHTML(x)).join(''):
     `<div class="empty-state inbox-empty"><i data-lucide="check-circle-2"></i><b>Tutto verificato</b><span>Non hai movimenti in attesa.</span></div>`;
@@ -1588,7 +1607,8 @@ function closeInbox(){document.getElementById('panel-inbox')?.classList.remove('
 function inboxToExpense(x){
   const payer=x.owner||currentLoggedPartner();
   if(!payer)throw new Error('Profilo non disponibile');
-  const id=uid(),date=String(x.date||today()).slice(0,10),cat=x.category||'Altro',desc=x.merchant||cat,amount=Math.abs(+x.amount||0);
+  const id=uid(),date=String(x.date||today()).slice(0,10),cat=x.category||'Altro',desc=x.merchant||cat,amount=inboxEuroAmount(x);
+  if(!amount)throw new Error('Importo in euro non disponibile');
   let expense;
   if(x.scope==='shared'){
     const split=splitValues(amount,payer,'50',50,50);
@@ -1611,6 +1631,10 @@ function learnInboxRule(x){
 }
 async function confirmInboxItem(id,{quiet=false}={}){
   const x=inboxItems.find(v=>String(v.id)===String(id));if(!x||x.status!=='pending')return;
+  if(foreignInboxCurrency(x)&&!inboxEuroAmount(x)){
+    if(!quiet){openInboxEdit(id);toast('Inserisci l’importo effettivamente addebitato in euro');}
+    return false;
+  }
   const snapshot=clone(state);
   try{
     const expense=inboxToExpense(x);
@@ -1643,7 +1667,11 @@ function openInboxEdit(id){
   inboxCurrentEditId=x.id;
   document.getElementById('inbox-edit-id').value=x.id;
   document.getElementById('inbox-edit-merchant').value=x.merchant||'';
-  document.getElementById('inbox-edit-amount').value=+x.amount||0;
+  const foreign=foreignInboxCurrency(x);
+  document.getElementById('inbox-edit-amount').value=inboxEuroAmount(x)||'';
+  const currencyHint=document.getElementById('inbox-edit-currency');
+  currencyHint.hidden=!foreign;
+  currencyHint.textContent=foreign?`Importo originale: ${displayInboxAmount({...x,amountEUR:null})}. Inserisci il valore addebitato in euro.`:'';
   const sel=document.getElementById('inbox-edit-category');
   sel.innerHTML=INBOX_CATEGORIES.map(c=>`<option${c===x.category?' selected':''}>${escapeHTML(c)}</option>`).join('');
   document.getElementById('inbox-edit-destination').value=x.domain==='auto'?'auto':x.domain==='house'?'house':x.scope==='shared'?'shared':'personal';
@@ -1660,7 +1688,9 @@ function refreshInboxDestination(){
 function applyInboxEdit(){
   const id=document.getElementById('inbox-edit-id').value,x=inboxItems.find(v=>String(v.id)===String(id));if(!x)return null;
   x.merchant=document.getElementById('inbox-edit-merchant').value.trim();
-  x.amount=Math.abs(+document.getElementById('inbox-edit-amount').value||0);
+  const amount=Number(document.getElementById('inbox-edit-amount').value);
+  if(!Number.isFinite(amount)||amount<=0)return null;
+  if(foreignInboxCurrency(x))x.amountEUR=amount;else x.amount=amount;
   x.category=document.getElementById('inbox-edit-category').value;
   const destination=document.getElementById('inbox-edit-destination').value;x.destination=destination;x.scope=(destination==='shared'||destination==='house')?'shared':'personal';x.domain=destination==='house'?'house':destination==='auto'?'auto':'general';x.vehicleId=destination==='auto'?(document.getElementById('inbox-edit-vehicle')?.value||''):'';
   x.date=document.getElementById('inbox-edit-date').value;
@@ -3180,7 +3210,41 @@ function renderSpark(){
   charts.spark=new Chart(c,{type:'line',data:{labels:snaps.map(x=>monthLabel(x.month,true)),datasets:[{data:snaps.map(x=>+x.value||0),borderColor:'#0a84ff',backgroundColor:'rgba(10,132,255,.10)',fill:true,tension:.3,borderWidth:2.4,pointRadius:snaps.length<3?2:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>eur(c.parsed.y)}}},scales:{x:{display:false},y:{display:false}}}})
 }
 function setMovementFilter(el){movementFilter=el.dataset.filter;document.querySelectorAll('#movement-chips .chip').forEach(x=>x.classList.remove('active'));el.classList.add('active');renderMovements()}
-function resetMovementFilters(){movementFilter='all';document.querySelectorAll('#movement-chips .chip').forEach(x=>x.classList.toggle('active',x.dataset.filter==='all'));const q=document.getElementById('movement-search');if(q)q.value='';renderMovements()}
+function resetMovementFilters(){
+  movementFilter='all';
+  document.querySelectorAll('#movement-chips .chip').forEach(x=>x.classList.toggle('active',x.dataset.filter==='all'));
+  for(const id of ['movement-search','bil-movement-month','bil-movement-origin','bil-movement-min']){
+    const input=document.getElementById(id);if(input)input.value='';
+  }
+  renderMovements();
+}
+function bilSearchText(value){
+  return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+}
+function bilMovementMatches(row,criteria){
+  const {type,month,origin,minimum,query}=criteria;
+  if(type!=='all'&&row.type!==type)return false;
+  if(month&&!String(row.date||'').startsWith(month))return false;
+  const revolut=row.origin==='openbanking';
+  if(origin==='revolut'&&!revolut||origin==='other'&&revolut)return false;
+  if(Math.abs(row.amount)<minimum)return false;
+  const searchable=bilSearchText([row.title,row.sub,row.category,row.type].join(' '));
+  return query.split(/\s+/).every(term=>searchable.includes(term));
+}
+function readBilMovementCriteria(rows){
+  const select=document.getElementById('bil-movement-month');
+  const classic=document.documentElement.dataset.bilLayout==='classic';
+  const month=classic?'':select?.value||'';
+  if(select&&!classic){
+    const months=[...new Set(rows.map(row=>String(row.date||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k)))].sort().reverse();
+    select.replaceChildren(new Option('Tutti',''),...months.map(key=>new Option(monthLabel(key),key)));
+    if(months.includes(month))select.value=month;
+  }
+  return {type:movementFilter,month:classic?'':select?.value||'',
+    origin:classic?'':document.getElementById('bil-movement-origin')?.value||'',
+    minimum:classic?0:Math.max(0,Number(document.getElementById('bil-movement-min')?.value)||0),
+    query:bilSearchText(document.getElementById('movement-search')?.value)};
+}
 function v178PreviousMonthKey(k){const [y,m]=k.split('-').map(Number),d=new Date(y,m-2,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
 function v178MovementInsight(type,mk,currentRows){
   const host=document.getElementById('v178-movement-insight');if(!host)return;
@@ -3226,36 +3290,41 @@ function renderV178HomeInsight(){
 function pendingBankMovementRows(){
   return (inboxItems||[]).filter(x=>x.status==='pending'&&x.source==='openbanking'&&x.movementKind!=='income').map(x=>({
     id:x.id,date:String(x.date||'').slice(0,10),title:x.merchant||'Movimento Revolut',category:x.category||'Da classificare',
-    amount:-Math.abs(+x.amount||0),scope:x.scope||'personal',source:'openbanking'
+    amountText:foreignInboxCurrency(x)?displayInboxAmount(x):eur(-inboxEuroAmount(x)),scope:x.scope||'personal',source:'openbanking'
   })).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
 function pendingBankMovementHTML(){
   const rows=pendingBankMovementRows();if(!rows.length)return '';
-  return `<div class="v215-pending-bank"><div class="month-title v164-month-title"><span>REVOLUT · DA VERIFICARE</span><span>${rows.length}</span></div><div class="card list v128-movement-list">${rows.map(x=>`<button class="row tap-row movement-row-v128 v164-movement-row v165-movement-row v215-pending-row" style="width:100%;background:transparent;text-align:left" onclick="openInboxEdit('${escapeHTML(x.id)}')"><div class="row-icon"><i data-lucide="landmark"></i></div><div class="row-main"><div class="row-title">${escapeHTML(x.title)}</div><div class="row-sub v165-row-meta"><span class="v165-movement-context pending"><i></i>Da verificare</span><span>${dateIT(x.date)}</span><span class="movement-origin-badge">Revolut</span></div></div><div class="row-amount">${eur(x.amount)}</div></button>`).join('')}</div></div>`;
+  return `<div class="v215-pending-bank"><div class="month-title v164-month-title"><span>REVOLUT · DA VERIFICARE</span><span>${rows.length}</span></div><div class="card list v128-movement-list">${rows.map(x=>`<button class="row tap-row movement-row-v128 v164-movement-row v165-movement-row v215-pending-row" style="width:100%;background:transparent;text-align:left" onclick="openInboxEdit('${escapeHTML(x.id)}')"><div class="row-icon"><i data-lucide="landmark"></i></div><div class="row-main"><div class="row-title">${escapeHTML(x.title)}</div><div class="row-sub v165-row-meta"><span class="v165-movement-context pending"><i></i>Da verificare</span><span>${dateIT(x.date)}</span><span class="movement-origin-badge">Revolut</span></div></div><div class="row-amount">${escapeHTML(x.amountText)}</div></button>`).join('')}</div></div>`;
 }
 function renderMovements(){
   if(document.getElementById('transfer-history')?.open)loadAccountTransfers();
   const all=allMovements(),mk=monthKey(),fm=financialMonthModel(currentLoggedPartner(),mk),month=fm.movements.rows,out=fm.movements.byType.all,inc=fm.movements.byType.entrate;
+  const criteria=readBilMovementCriteria(all),arr=all.filter(row=>bilMovementMatches(row,criteria));
+  const customFilter=Boolean(criteria.month||criteria.origin||criteria.minimum||criteria.query);
   const summary=document.getElementById('movement-summary');if(summary){const balance=inc-out;summary.innerHTML=`<div class="v1623-summary-cell"><span>Entrate</span><b class="positive">${eur(inc)}</b></div><div class="v1623-summary-cell"><span>Uscite</span><b>${eur(out)}</b></div><div class="v1623-summary-balance"><span>Saldo del mese</span><b class="${balance>=0?'positive':''}">${balance>=0?'+':''}${eur(balance)}</b><small>${month.length} movimenti</small></div>`;}
   const filterTotal=document.getElementById('movement-filter-total');
   if(filterTotal){
     const meta={casa:['Casa','Speso'],auto:['Auto','Speso'],comuni:['Noi','Speso'],personali:['Personali','Speso'],entrate:['Entrate','Entrate'],versamenti:['Versamenti','Versato']}[movementFilter];
     if(meta){
-      const selected=month.filter(x=>x.type===movementFilter),value=fm.movements.byType[movementFilter]||0;
+      const selected=customFilter?arr:month.filter(x=>x.type===movementFilter);
+      const value=customFilter?selected.reduce((sum,row)=>sum+Math.abs(row.amount),0):fm.movements.byType[movementFilter]||0;
+      const period=criteria.month?monthLabel(criteria.month):customFilter?'Risultati filtrati':monthLabel(mk,true);
       filterTotal.hidden=false;
-      filterTotal.innerHTML=`<div><span>${meta[0]} · ${monthLabel(mk,true)}</span><small>${selected.length} ${selected.length===1?'movimento':'movimenti'} nel mese</small></div><strong>${meta[1]==='Speso'?'−':''}${eur(value)}</strong>`;
-      v178MovementInsight(movementFilter,mk,selected);
+      filterTotal.innerHTML=`<div><span>${meta[0]} · ${period}</span><small>${selected.length} ${selected.length===1?'movimento':'movimenti'}</small></div><strong>${meta[1]==='Speso'?'−':''}${eur(value)}</strong>`;
+      v178MovementInsight(customFilter?'all':movementFilter,mk,selected);
     }else{filterTotal.hidden=true;filterTotal.innerHTML='';v178MovementInsight(movementFilter,mk,[]);}
   }
-  let q=(document.getElementById('movement-search')?.value||'').toLowerCase(),arr=all.filter(m=>(movementFilter==='all'||m.type===movementFilter)&&(!q||(m.title+' '+m.sub+' '+(m.category||'')).toLowerCase().includes(q)));
+  const results=document.getElementById('bil-movement-results');
+  if(results)results.textContent=customFilter?(arr.length===1?'1 movimento registrato':arr.length+' movimenti registrati'):'';
   let groups={};arr.forEach(m=>{let k=(m.date||'').slice(0,7)||'Senza data';(groups[k]??=[]).push(m)});
   let html=Object.keys(groups).sort().reverse().map(k=>`<div class="month-title v164-month-title">${k==='Senza data'?k:monthLabel(k)}<span>${groups[k].length}</span></div><div class="card list v128-movement-list">${groups[k].map(x=>movementRow(x)).join('')}</div>`).join('');
   if(!html){
     const labels={all:'movimenti',casa:'spese Casa',auto:'spese Auto',comuni:'spese Noi',personali:'spese personali',entrate:'entrate',versamenti:'versamenti'},label=labels[movementFilter]||'movimenti';
-    const searched=!!q;
-    html=`<div class="card v197-empty-state"><i data-lucide="${searched?'search-x':'receipt-text'}"></i><b>${searched?'Nessun risultato':'Nessun '+label}</b><span>${searched?'Prova a modificare la ricerca o il filtro selezionato.':'Non ci sono '+label+' da mostrare con questo filtro.'}</span>${searched?'<button type="button" onclick="document.getElementById(\'movement-search\').value=\'\';renderMovements()">Azzera ricerca</button>':'<button type="button" onclick="openAdd(\'spesa\')">Aggiungi movimento</button>'}</div>`;
+    const searched=customFilter;
+    html=`<div class="card v197-empty-state"><i data-lucide="${searched?'search-x':'receipt-text'}"></i><b>${searched?'Nessun risultato':'Nessun '+label}</b><span>${searched?'Prova a modificare la ricerca o il filtro selezionato.':'Non ci sono '+label+' da mostrare con questo filtro.'}</span>${searched?'<button type="button" onclick="resetMovementFilters()">Azzera filtri</button>':'<button type="button" onclick="openAdd(\'spesa\')">Aggiungi movimento</button>'}</div>`;
   }
-  const pendingHTML=(movementFilter==='all'&&!q)?pendingBankMovementHTML():'';
+  const pendingHTML=(movementFilter==='all'&&!customFilter)?pendingBankMovementHTML():'';
   document.getElementById('movements-list').innerHTML=pendingHTML+html;
   const quick=document.getElementById('v199-movement-quick');if(quick){quick.innerHTML=`<button type="button" onclick="openAdd('spesa')"><i data-lucide="minus-circle"></i><span>Spesa</span></button><button type="button" onclick="openAdd('entrata')"><i data-lucide="plus-circle"></i><span>Entrata</span></button><button type="button" onclick="openAdd('utenza')"><i data-lucide="house-plug"></i><span>Casa</span></button><button type="button" onclick="openAdd('versamento')"><i data-lucide="piggy-bank"></i><span>Versamento</span></button>`;}
   lucide.createIcons();
@@ -5055,7 +5124,8 @@ function renderAnalytics(){
     ['Passività personali',liabilities,'credit-card',true]
   ].map(([l,v,i,neg])=>`<div class="composition-row"><div><i data-lucide="${i}"></i><span>${l}</span></div><b class="${neg&&v>0?'negative':''}">${neg&&v>0?'-':''}${eur(v)}</b></div>`).join('');
 
-  const series=monthlySeriesFromSnapshots(name,12),months=series.map(x=>x.month);
+  const range=document.documentElement.dataset.bilLayout!=='classic'&&document.getElementById('bil-wealth-range')?.value==='6'?6:12;
+  const series=monthlySeriesFromSnapshots(name,range),months=series.map(x=>x.month);
   const captured=series.filter(x=>x.value!=null&&!x.estimated).length;
   const estimated=series.filter(x=>x.estimated).length;
   const quality=document.getElementById('analysis-history-quality'),title=document.getElementById('analysis-history-title');
@@ -5123,7 +5193,14 @@ function closePanels(){
 }
 function openMore(){document.getElementById('overlay').classList.add('open');document.getElementById('more-sheet').classList.add('open')}
 function openBudget(){document.getElementById('budget-input').value=state.monthlyBudget||'';document.getElementById('overlay').classList.add('open');document.getElementById('budget-sheet').classList.add('open')}
-function saveBudget(e){e.preventDefault();state.monthlyBudget=+document.getElementById('budget-input').value||0;closeSheets();save()}
+async function saveBudget(e){
+  e.preventDefault();
+  const previous=state.monthlyBudget;
+  state.monthlyBudget=Math.max(0,Number(document.getElementById('budget-input').value)||0);
+  const saved=await save();
+  if(saved===true){closeSheets();if(activeViewName()==='home')renderHome();}
+  else if(saved!=='conflict')state.monthlyBudget=previous;
+}
 function closeSheets(){document.getElementById('overlay')?.classList.remove('open');document.querySelectorAll('.sheet').forEach(x=>x.classList.remove('open'));document.body.classList.remove('sheet-open');document.body.style.overflow=''}
 
 function openReceiptScanner(){
@@ -5703,7 +5780,7 @@ function inboxRowHTML(x,compact=false){
   const cat=x.category||inboxSuggestedCategory(x.merchant),scope=x.scope==='shared'?'Condivisa':'Personale',selected=inboxSelectedIds.has(String(x.id));
   const smartBadge=x.confidence==='known'?'<em class="inbox-smart-badge">Regola conosciuta</em>':'';
   const match=rec?`<small class="v106-match">Corrisponde a ${escapeHTML(rec.name)} · ${v106RecurringStatus(rec,String(x.date||'').slice(0,7)).label}</small>`:veh?`<small class="v106-match">Auto · ${escapeHTML(veh.name)}${isFuelMerchant(x.merchant)?' · Carburante':''}</small>`:'';
-  return `<div class="inbox-row ${compact?'compact':''} ${selected?'selected':''}">${compact?'':`<label class="inbox-select"><input type="checkbox" ${selected?'checked':''} onchange="toggleInboxSelection('${escapeHTML(x.id)}',this.checked)"/><span></span></label>`}<button class="inbox-row-main" onclick="openInboxEdit('${escapeHTML(x.id)}')"><div class="inbox-source-icon"><i data-lucide="${x.source==='openbanking'?'landmark':'inbox'}"></i></div><div class="inbox-row-copy"><b>${escapeHTML(x.merchant||'Movimento')} ${smartBadge}</b><span>${escapeHTML(cat)} · ${scope} · ${dateIT(String(x.date||'').slice(0,10))}</span>${match}</div><div class="inbox-row-amount">${eur(x.amount)}</div></button>${compact?'':`<div class="inbox-row-actions"><button onclick="openInboxEdit('${escapeHTML(x.id)}')">Conferma</button><button onclick="openInboxEdit('${escapeHTML(x.id)}')">Modifica</button><button class="quiet-action" onclick="ignoreInboxItem('${escapeHTML(x.id)}')">Ignora</button></div>`}</div>`;
+  return `<div class="inbox-row ${compact?'compact':''} ${selected?'selected':''}">${compact?'':`<label class="inbox-select"><input type="checkbox" ${selected?'checked':''} onchange="toggleInboxSelection('${escapeHTML(x.id)}',this.checked)"/><span></span></label>`}<button class="inbox-row-main" onclick="openInboxEdit('${escapeHTML(x.id)}')"><div class="inbox-source-icon"><i data-lucide="${x.source==='openbanking'?'landmark':'inbox'}"></i></div><div class="inbox-row-copy"><b>${escapeHTML(x.merchant||'Movimento')} ${smartBadge}</b><span>${escapeHTML(cat)} · ${scope} · ${dateIT(String(x.date||'').slice(0,10))}</span>${match}</div><div class="inbox-row-amount">${escapeHTML(displayInboxAmount(x))}</div></button>${compact?'':`<div class="inbox-row-actions"><button onclick="openInboxEdit('${escapeHTML(x.id)}')">Conferma</button><button onclick="openInboxEdit('${escapeHTML(x.id)}')">Modifica</button><button class="quiet-action" onclick="ignoreInboxItem('${escapeHTML(x.id)}')">Ignora</button></div>`}</div>`;
 }
 function renderRecurringManager(){
  const host=document.getElementById('v105-recurring-list');if(!host)return;const k=monthKey();let html='<div class="v105-section-head"><h3>Impostate da te</h3><button onclick="editManualRecurring()">Aggiungi</button></div>';
@@ -5797,7 +5874,117 @@ function renderV12Home(){
   set('v12-income',eur(income));set('v12-expenses',eur(expenses));set('v12-saving',eur(saving));
   set('v12-after',income?eur(f.after):'—');set('v12-after-status',income?(f.after>=0?'Coperto':'Da rivedere'):'Dati incompleti');
   const n=document.getElementById('v12-after-note');if(n)n.textContent=`${eur(f.commitments)} di impegni residui registrati`;
+  renderBilHomeOverview(name,total,income,expenses);
 }
+function openBilQuickActions(){
+  if(document.documentElement.dataset.bilLayout==='classic')return openAdd('spesa');
+  if(!currentLoggedPartner())return;
+  openSheet('bil-quick-sheet');
+}
+function openWealthComparison(){
+  go('analytics');
+  setAnalysisSegment('overview',document.querySelector('.analysis-segments button'));
+  const heading=document.getElementById('wealth-compare-from');
+  if(heading)requestAnimationFrame(()=>heading.closest('section')?.scrollIntoView({
+    block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'
+  }));
+}
+function toggleHomeDetails(){
+  const home=document.getElementById('view-home'),button=document.getElementById('bil-home-detail-toggle');
+  if(!home||!button)return;
+  const expanded=home.classList.toggle('bil-home-expanded');
+  button.setAttribute('aria-expanded',String(expanded));
+  button.querySelector('span').textContent=expanded?'Riduci i dettagli della Home':'Altri dettagli della Home';
+  if(expanded)renderHome();
+}
+function applyBilLayout(layout){
+  const classic=layout==='classic';
+  document.documentElement.dataset.bilLayout=classic?'classic':'overview';
+  document.querySelectorAll('.bil-modern-only').forEach(element=>{element.hidden=classic});
+  const button=document.getElementById('bil-layout-toggle'),caption=document.getElementById('bil-layout-caption');
+  if(button)button.setAttribute('aria-pressed',String(classic));
+  if(caption)caption.textContent=classic?'Tocca per tornare alla nuova panoramica':'Torna alla grafica precedente su questo dispositivo';
+}
+function toggleBilLayout(){
+  const layout=document.documentElement.dataset.bilLayout==='classic'?'overview':'classic';
+  applyBilLayout(layout);
+  try{localStorage.setItem('bil.layout',layout)}catch(_){}
+  if(!currentLoggedPartner())return;
+  if(activeViewName()==='home')renderHome();
+  if(activeViewName()==='movements')renderMovements();
+  if(activeViewName()==='analytics')renderAnalytics();
+}
+function renderBilInboxShortcut(){
+  const button=document.getElementById('bil-home-inbox'),text=document.getElementById('bil-home-inbox-text');
+  if(!button||!text)return;
+  const count=currentLoggedPartner()?pendingInbox().length:0;
+  button.hidden=count===0;
+  text.textContent=count===1?'1 movimento da verificare':count+' movimenti da verificare';
+}
+function renderBilHomeOverview(owner,total,income,expenses){
+  const set=(id,value)=>{const element=document.getElementById(id);if(element)element.textContent=value};
+  const balance=income-expenses;
+  set('bil-home-income',eur(income));set('bil-home-expenses',eur(expenses));
+  set('bil-home-cashflow',(balance>0?'+':'')+eur(balance));
+  const cashflow=document.getElementById('bil-home-cashflow');
+  if(cashflow)cashflow.dataset.sign=balance>0?'positive':balance<0?'negative':'neutral';
+  const budget=Math.max(0,Number(state.monthlyBudget)||0);
+  const detail=document.getElementById('bil-budget-detail'),progress=document.getElementById('bil-budget-progress');
+  if(detail)detail.hidden=!budget;
+  if(progress)progress.value=budget?Math.min(100,Math.max(0,expenses/budget*100)):0;
+  set('bil-budget-action',budget?'Modifica':'Imposta');
+  if(budget){
+    const remaining=budget-expenses;
+    set('bil-budget-copy',`${remaining<0?'Sforato di '+eur(-remaining):eur(remaining)+' residui'} · ${eur(expenses)} su ${eur(budget)} di quota personale`);
+    if(detail)detail.dataset.over=String(remaining<0);
+  }
+  const history=owner?monthlySeriesFromSnapshots(owner,12):[];
+  const baseline=history.slice().reverse().find(row=>row.value!=null&&!row.estimated
+    &&(state.commonSnapshots||[]).some(common=>common.month===row.month&&common.month_closed_at));
+  const change=document.getElementById('bil-home-wealth-change');
+  if(change){
+    change.hidden=!baseline;
+    if(baseline){
+      const common=state.commonSnapshots.find(row=>row.month===baseline.month);
+      const delta=total-baseline.value-Number(common.value);
+      change.textContent=`${delta>0?'+':''}${eur(delta)} da ${monthLabel(baseline.month,true)}`;
+    }
+  }
+  const settlementButton=document.getElementById('bil-home-settlement');
+  if(settlementButton){
+    const settlement=owner?netSettlement():null;
+    settlementButton.hidden=!settlement?.amount;
+    if(settlement?.amount)set('bil-home-settlement-amount',eur(settlement.amount));
+  }
+  renderBilInboxShortcut();
+}
+function bilUpcomingWindow(rows,now=new Date()){
+  const start=localDateKey(now),endDate=new Date(now);
+  endDate.setDate(endDate.getDate()+29);
+  const end=localDateKey(endDate);
+  const upcoming=rows.filter(row=>row.date>=start&&row.date<=end);
+  const totals=upcoming.reduce((out,row)=>{
+    out[row.predicted?'estimated':'confirmed']+=Number(row.amount)||0;return out;
+  },{confirmed:0,estimated:0});
+  return {upcoming,...totals};
+}
+function renderBilUpcoming(rows){
+  const host=document.getElementById('bil-upcoming-list'),sums=document.getElementById('bil-upcoming-totals');
+  if(!host||!sums)return;
+  const scheduled=[monthKey(),monthOffsetKey(1)].flatMap(key=>v105ExpectedManualRecurring(key).map(item=>({
+    ...item,title:item.name||item.category||'Spesa ricorrente',predicted:false,recurring:true
+  }))).filter(item=>!rows.some(row=>!row.predicted&&row.date===item.date&&bilSearchText(row.title)===bilSearchText(item.title)));
+  const distinct=rows.filter(row=>!row.predicted||!scheduled.some(item=>
+    item.date.slice(0,7)===row.date.slice(0,7)&&bilSearchText(item.title)===bilSearchText(row.title)
+  ));
+  const {upcoming,confirmed,estimated}=bilUpcomingWindow([...distinct,...scheduled].sort((a,b)=>a.date.localeCompare(b.date)));
+  sums.hidden=!upcoming.length;
+  document.getElementById('bil-upcoming-empty').hidden=Boolean(upcoming.length);
+  document.getElementById('bil-upcoming-confirmed').textContent=eur(confirmed);
+  document.getElementById('bil-upcoming-estimated').textContent=eur(estimated);
+  host.innerHTML=upcoming.slice(0,4).map(row=>`<li><time datetime="${escapeHTML(row.date)}">${dateIT(row.date)}</time><div><b>${escapeHTML(row.title||'Impegno')}</b>${row.predicted?'<small>Stima</small>':row.recurring?'<small class="bil-recurring-label">Ricorrente</small>':''}</div><strong data-summary-value>${row.predicted?'≈ ':''}${eur(Number(row.amount)||0)}</strong></li>`).join('');
+}
+try{applyBilLayout(localStorage.getItem('bil.layout'))}catch(_){applyBilLayout('overview')}
 const _bil12RenderHome=renderHome;renderHome=function(){_bil12RenderHome();renderV12Home()}
 
 function v12AutoHTML(v){
@@ -6011,6 +6198,7 @@ function openWealthDetail(){renderWealthDetail();openV105Panel('wealth-detail');
 /* ===== BIL 15.6 · canonical privacy control ===== */
 function wealthPrivacyHidden(){return !!wealthPrivacyState}
 function applyWealthPrivacy(){
+  document.documentElement.classList.toggle('bil-mask-overview',wealthPrivacyState);
   const hero=document.querySelector('#view-home .v12-wealth-hero');
   if(hero){
     hero.classList.toggle('bil-privacy-on',wealthPrivacyState);
@@ -6061,6 +6249,7 @@ renderDeadlineCalendar=function(){
   const predicted=months.flatMap(k=>v152RecurringAgenda(k));
   const all=[...certain,...predicted].filter(x=>x.date>=today()).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const unique=[];const seen=new Set();for(const x of all){const key=`${x.predicted?'p':'c'}|${x.date}|${x.title}|${+x.amount||0}`;if(!seen.has(key)){seen.add(key);unique.push(x)}}
+  renderBilUpcoming(unique);
   const next=unique.slice(0,5),total=unique.reduce((a,x)=>a+(+x.amount||0),0);
   const count=document.getElementById('v1611-upcoming-count'),sum=document.getElementById('v1611-upcoming-total');if(count)count.textContent=unique.length===1?'1 impegno':`${unique.length} impegni`;if(sum)sum.textContent=eur(total);
   grid.innerHTML='';
