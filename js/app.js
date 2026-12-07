@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.6';
+const APP_VERSION='21.8.8';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -1264,9 +1264,9 @@ async function loadCommonSnapshots(){
   try{
     const {data:hid,error:e1}=await sb.rpc('bil_v59_my_household');if(e1)throw e1;
     commonSnapshotHouseholdId=hid||null;if(!commonSnapshotHouseholdId)throw new Error('Household non trovato');
-    const {data,error}=await sb.from('bil_v73_common_snapshots').select('month,value,goals,accounts,liabilities,common_expenses,captured_at').eq('household_id',hid).order('month',{ascending:true}).limit(60);
+    const {data,error}=await sb.from('bil_v73_common_snapshots').select('month,value,goals,accounts,liabilities,common_expenses,captured_at,month_closed_at').eq('household_id',hid).order('month',{ascending:false}).limit(60);
     if(error)throw error;
-    state.commonSnapshots=(data||[]).map(x=>({...x,month:String(x.month).slice(0,7)}));commonSnapshotBackendReady=true;
+    state.commonSnapshots=(data||[]).reverse().map(x=>({...x,month:String(x.month).slice(0,7)}));commonSnapshotBackendReady=true;
   }catch(err){commonSnapshotBackendReady=false;state.commonSnapshots=[];console.warn('Snapshot comune non disponibile',err)}
 }
 async function captureCommonSnapshotBackend(){
@@ -1275,7 +1275,8 @@ async function captureCommonSnapshotBackend(){
     const s=currentCommonSnapshot(),now=new Date().toISOString();
     const {error}=await sb.from('bil_v73_common_snapshots').upsert({household_id:commonSnapshotHouseholdId,...s,captured_at:now},{onConflict:'household_id,month'});if(error)throw error;
     const row={...s,month:s.month.slice(0,7),captured_at:now},i=(state.commonSnapshots||[]).findIndex(x=>x.month===row.month);
-    if(i>=0)state.commonSnapshots[i]=row;else state.commonSnapshots.push(row);
+    if(i<0)state.commonSnapshots.push(row);
+    else if(!state.commonSnapshots[i].month_closed_at)state.commonSnapshots[i]=row;
     state.commonSnapshots.sort((a,b)=>a.month.localeCompare(b.month));
   }catch(err){console.warn('Snapshot comune non salvato',err)}
 }
@@ -4565,10 +4566,83 @@ function milestonePlanDefinitions(){
   ];
 }
 function monthlySeriesFromSnapshots(owner,n=12){
-  const rows=(state.portfolioSnapshots||[]).filter(x=>x.owner===owner&&x.date).slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
-  const by={};
-  rows.forEach(x=>{const k=String(x.date).slice(0,7);by[k]=x});
-  return Array.from({length:n},(_,i)=>monthOffsetKey(-(n-1-i))).map(k=>({month:k,value:by[k]?+by[k].value||0:null}));
+  const byMonth=new Map();
+  const collect=(rows,estimated)=>{
+    (rows||[]).filter(row=>row.owner===owner&&row.date&&row.value!=null&&Number.isFinite(Number(row.value)))
+      .sort((a,b)=>a.date.localeCompare(b.date))
+      .forEach(row=>byMonth.set(row.date.slice(0,7),{
+        value:Number(row.value),date:row.date,quoteDate:row.quoteDate,estimated
+      }));
+  };
+  collect(state.reconstructedPortfolioSnapshots,true);
+  collect(state.portfolioSnapshots,false);
+  return Array.from({length:n},(_,i)=>{
+    const month=monthOffsetKey(-(n-1-i));
+    return {month,value:null,...byMonth.get(month)};
+  });
+}
+function wealthComparisonPair(rows,fromMonth,toMonth,changed){
+  if(rows.length<2)return [];
+  let from=rows.find(row=>row.month===fromMonth)||rows[rows.length-2];
+  let to=rows.find(row=>row.month===toMonth)||rows[rows.length-1];
+  if(from.month>=to.month){
+    if(changed==='from'){
+      to=rows.find(row=>row.month>from.month)||rows[rows.length-1];
+      if(from.month===to.month)from=rows[rows.length-2];
+    }else{
+      from=rows.slice().reverse().find(row=>row.month<to.month)||rows[0];
+      if(from.month===to.month)to=rows[1];
+    }
+  }
+  return [from,to];
+}
+function renderWealthComparison(changed){
+  const scope=document.getElementById('wealth-compare-scope');
+  const fromSelect=document.getElementById('wealth-compare-from');
+  const toSelect=document.getElementById('wealth-compare-to');
+  const host=document.getElementById('wealth-compare-result');
+  const owner=currentLoggedPartner();
+  if(!scope||!fromSelect||!toSelect||!host||!owner)return;
+  const common=scope.value==='common';
+  const rows=common
+    ? (state.commonSnapshots||[]).filter(row=>row.month<monthKey()).map(row=>({...row,value:Number(row.value)}))
+      .sort((a,b)=>a.month.localeCompare(b.month))
+    : monthlySeriesFromSnapshots(owner,12).filter(row=>row.value!=null);
+  const [from,to]=wealthComparisonPair(rows,fromSelect.value,toSelect.value,changed);
+  const options=rows.map(({month})=>`<option value="${escapeHTML(month)}">${monthLabel(month)}</option>`).join('');
+  fromSelect.innerHTML=toSelect.innerHTML=options;
+  fromSelect.disabled=toSelect.disabled=!from;
+  if(!from){
+    host.textContent='Servono due mesi con valori disponibili.';
+    return;
+  }
+  fromSelect.value=from.month;
+  toSelect.value=to.month;
+  const signedCurrency=value=>value>0?'+'+eur(value):eur(value);
+  const delta=to.value-from.value;
+  const percent=from.value>0
+    ? new Intl.NumberFormat('it-IT',{style:'percent',maximumFractionDigits:1,signDisplay:'exceptZero'}).format(delta/from.value)
+    : 'Variazione percentuale non disponibile con un saldo iniziale pari o inferiore a zero.';
+  const dayFormat=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',timeZone:'Europe/Rome'});
+  const describe=row=>{
+    if(row.estimated)return 'Stima dai dati BIL';
+    const recorded=common?row.captured_at:row.date&&row.date+'T12:00:00+01:00';
+    const date=recorded?dayFormat.format(new Date(recorded)):'';
+    return `${common&&!row.month_closed_at?'Rilevazione disponibile':'Snapshot'}${date?' · '+date:''}`;
+  };
+  host.innerHTML=`
+    <div class="wealth-comparison-values">
+      ${[from,to].map(row=>`<div><span>${monthLabel(row.month)}</span><strong>${eur(row.value)}</strong><small>${describe(row)}</small></div>`).join('')}
+    </div>
+    <div class="wealth-comparison-delta">
+      <span>${from.estimated||to.estimated?'Variazione stimata':'Variazione'}</span><strong>${signedCurrency(delta)}</strong><small>${percent}</small>
+    </div>`;
+  if(common){
+    host.insertAdjacentHTML('beforeend',`<dl class="wealth-comparison-breakdown">
+      ${[['goals','Fondi e obiettivi'],['accounts','Conti comuni'],['liabilities','Passività comuni']]
+        .map(([key,label])=>`<div><dt>${label}</dt><dd>${signedCurrency(Number(to[key])-Number(from[key]))}</dd></div>`).join('')}
+    </dl>`);
+  }
 }
 function coupleGoalRows(){
   return ['casa','viaggi',...(state.customPockets||[]).map((_,i)=>`custom:${i}`)]
@@ -4739,17 +4813,36 @@ function renderAnalytics(){
     ['Passività personali',liabilities,'credit-card',true]
   ].map(([l,v,i,neg])=>`<div class="composition-row"><div><i data-lucide="${i}"></i><span>${l}</span></div><b class="${neg&&v>0?'negative':''}">${neg&&v>0?'-':''}${eur(v)}</b></div>`).join('');
 
-  const series=monthlySeriesFromSnapshots(name,12),months=series.map(x=>x.month),count=series.filter(x=>x.value!=null).length;
+  const series=monthlySeriesFromSnapshots(name,12),months=series.map(x=>x.month);
+  const captured=series.filter(x=>x.value!=null&&!x.estimated).length;
+  const estimated=series.filter(x=>x.estimated).length;
   const quality=document.getElementById('analysis-history-quality'),title=document.getElementById('analysis-history-title');
-  if(quality)quality.textContent=count>=2?`${count} snapshot personali disponibili`:`Storico limitato: ${count} snapshot personale`;
+  if(quality)quality.textContent=[captured&&`${captured} snapshot`,estimated&&(estimated===1?'1 stima':`${estimated} stime`)].filter(Boolean).join(' · ')||'Nessuna rilevazione disponibile';
+  const estimateNote=document.getElementById('analysis-history-estimate-note');
+  if(estimateNote)estimateNote.hidden=!estimated;
+  renderWealthComparison();
   if(title)title.textContent=`Patrimonio di ${name}`;
   const c=document.getElementById('wealthAnalysisChart');
   if(c&&window.Chart){
     charts.wealthAnalysis?.destroy();
     charts.wealthAnalysis=new Chart(c,{
       type:'line',
-      data:{labels:months.map(x=>monthLabel(x,true)),datasets:[{label:name,data:series.map(x=>x.value),spanGaps:false,tension:.28,borderWidth:2.5,pointRadius:2}]},
-      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false}},scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(128,128,128,.09)'},ticks:{callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',style:'currency',currency:'EUR',maximumFractionDigits:0}).format(v)}}}}
+      data:{labels:months.map(x=>monthLabel(x,true)),datasets:[{
+        data:series.map(x=>x.value),spanGaps:false,tension:.28,borderWidth:2.5,borderColor:'#0a84ff',
+        pointRadius:series.map(x=>x.estimated?5:3),pointStyle:series.map(x=>x.estimated?'triangle':'circle'),
+        pointBackgroundColor:series.map(x=>x.estimated?'#a46212':'#0a84ff'),
+        segment:{borderDash:ctx=>series[ctx.p0DataIndex].estimated||series[ctx.p1DataIndex].estimated?[5,4]:undefined}
+      }]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{
+          label:ctx=>`${series[ctx.dataIndex].estimated?'Stima dai dati BIL':'Snapshot'} · ${eur(ctx.parsed.y)}`,
+          afterLabel:ctx=>{
+            const point=series[ctx.dataIndex];
+            return point.quoteDate&&point.quoteDate!==point.date?`Quotazione del ${dateIT(point.quoteDate)}`:'';
+          }
+        }}
+      },scales:{x:{grid:{display:false}},y:{grid:{color:'rgba(128,128,128,.09)'},ticks:{callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',style:'currency',currency:'EUR',maximumFractionDigits:0}).format(v)}}}}
     });
   }
   renderMilestonePlans();
