@@ -7,7 +7,7 @@
   const scope=byId('goal-sim-scope'),preset=byId('goal-sim-preset');
   const initial=byId('goal-sim-initial'),target=byId('goal-sim-target');
   const duration=byId('goal-sim-duration'),monthly=byId('goal-sim-monthly');
-  const result=byId('goal-sim-result'),basis=byId('goal-sim-basis');
+  const result=byId('goal-sim-result'),basis=byId('goal-sim-basis'),share=byId('goal-sim-share');
   const horizon=byId('goal-instrument-horizon'),context=byId('goal-instrument-context');
   const reset=byId('goal-sim-acct-reset'),add=byId('goal-sim-add');
   let ownerId=null,reference=null,currentPresetKey=null;
@@ -54,6 +54,7 @@
     reference=row;
     currentPresetKey=row?.key??null;
     byId('goal-sim-body').hidden=!row;
+    byId('goal-sim-share-field').hidden=scope.value!=='common';
     byId('goal-sim-empty').hidden=Boolean(row);
     preset.disabled=!row;
     if(!row){result.replaceChildren();updateHorizon();return;}
@@ -80,6 +81,7 @@
       ownerId=user;
       scope.value='personal';
       horizon.value='plan';
+      share.value='50';
       currentPresetKey=null;
     }
     const options=goalOptions(owner);
@@ -107,6 +109,7 @@
     updateHorizon();
     if(!reference)return;
     const inputs=[initial,target,duration,monthly];
+    if(scope.value==='common')inputs.push(share);
     if(inputs.some(input=>!input.validity.valid||!Number.isFinite(input.valueAsNumber))){
       result.textContent='Controlla importi e durata per vedere la simulazione.';
       return;
@@ -122,8 +125,9 @@
       :scenario.missing===0
         ?'Il capitale iniziale copre già il traguardo impostato.'
         :`Il ritmo scelto copre il traguardo entro l’orizzonte impostato.`;
+    const myShare=share.valueAsNumber,primary=Math.round(scenario.required*myShare/100);
     const split=scope.value==='common'&&scenario.required
-      ?`<p>Con una divisione 50/50, circa ${monthlyText(Math.ceil(scenario.required/2))} a testa.</p>`:'';
+      ?`<p>Ripartizione ${myShare}/${100-myShare}. Tu ${monthlyText(primary)}. Altra quota ${monthlyText(scenario.required-primary)}.</p>`:'';
     result.innerHTML=`
       <dl class="goal-result-grid">
         <div><dt>Accantonamento necessario</dt><dd>${monthlyText(scenario.required)}</dd></div>
@@ -137,7 +141,7 @@
     const owner=currentLoggedPartner();
     if(owner)setReference(goalOptions(owner).find(row=>row.key===preset.value));
   });
-  for(const field of [initial,target,duration,monthly])field.addEventListener('input',renderScenario);
+  for(const field of [initial,target,duration,monthly,share])field.addEventListener('input',renderScenario);
   horizon.addEventListener('change',updateHorizon);
   reset.addEventListener('click',()=>{
     if(!reference)return;

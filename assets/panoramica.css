@@ -246,3 +246,22 @@ html[data-bil-layout="overview"] #view-profile .profile-wealth-hero {
   .bil-movement-fields label:last-child {grid-column:span 2}
   .bil-surface {padding-inline:11px}
 }
+
+html.bil-mask-overview #view-home [data-summary-value] {filter:none;user-select:auto;pointer-events:auto}
+html.bil-mask-overview .v12-wealth-hero [data-private-amount] {filter:none!important}
+html.bil-mask-overview :is(canvas, input[step="0.01"], input[id*="amount"], input[id*="balance"], input[id*="target"], #wealth-ai-input) {visibility:hidden}
+html[data-theme="dark"] .dock {background:#121824!important;border-color:#333e51!important}
+@media (prefers-color-scheme:dark) {
+  html:not([data-theme="light"]) .dock {background:#121824!important;border-color:#333e51!important}
+}
+@media (max-width:480px) {
+  #view-movements .v164-movement-chips {flex-wrap:wrap;overflow:visible}
+  #view-movements .v165-movement-row .row-title {display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
+
+.bil-history-data {margin-top:12px;font-size:.86rem}
+.bil-history-data summary {cursor:pointer;padding:8px 0}
+.bil-history-data table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.bil-history-data :is(th,td) {padding:6px 4px;text-align:left;border-bottom:1px solid var(--bil-hairline)}
+.bil-history-data :is(th,td):nth-child(2) {text-align:right}
+.bil-monthly-link {margin-top:12px}

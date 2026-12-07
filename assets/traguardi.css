@@ -69,3 +69,6 @@
 .goal-instrument-grid a {display:inline-flex;align-items:center;min-height:32px;color:var(--bil-accent,var(--blue));font-size:11px;font-weight:700}
 @media(min-width:650px){.goal-instrument-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 #goal-sim-body[hidden],#goal-sim-empty[hidden]{display:none}
+.goal-share {display:grid;gap:6px;max-width:180px;margin-top:12px}
+.goal-share[hidden] {display:none}
+.goal-share input {min-height:44px;width:100%;padding:8px 10px}

@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.14" name="app-version"/>
+<meta content="21.8.15" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,14 +17,14 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.14" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.15" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.14" rel="stylesheet"/>
-<link href="assets/panoramica.css?v=21.8.14" rel="stylesheet"/>
-<link href="assets/traguardi.css?v=21.8.14" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.15" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.15" rel="stylesheet"/>
+<link href="assets/traguardi.css?v=21.8.15" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -54,8 +54,8 @@
 <div class="dash-date" id="dash-date">—</div>
 </div>
 <section class="v12-wealth-hero">
-  <div class="v12-wealth-top"><div class="v169-wealth-copy"><span>Patrimonio disponibile</span><div class="v169-wealth-value-row"><b id="v12-net-worth" data-private-amount>—</b><button class="v169-privacy-eye" id="v152-privacy-eye" type="button" onclick="return toggleWealthPrivacy(event)" aria-label="Nascondi importi" aria-pressed="false"><i data-lucide="eye"></i></button></div><small id="v12-net-caption">Personale + quota condivisa</small></div><div class="v152-wealth-actions"><button onclick="openWealthDetail()" aria-label="Dettagli patrimonio"><i data-lucide="arrow-up-right"></i></button></div></div>
-  <div class="v12-wealth-split"><div><span>Personale</span><b id="v12-personal-worth" data-private-amount>—</b></div><div><span>Condiviso</span><b id="v12-shared-worth" data-private-amount>—</b></div></div>
+  <div class="v12-wealth-top"><div class="v169-wealth-copy"><span>Patrimonio netto personale</span><div class="v169-wealth-value-row"><b id="v12-net-worth" data-private-amount>—</b><button class="v169-privacy-eye" id="v152-privacy-eye" type="button" onclick="return toggleWealthPrivacy(event)" aria-label="Nascondi importi" aria-pressed="false"><i data-lucide="eye"></i></button></div></div><div class="v152-wealth-actions"><button onclick="openWealthDetail()" aria-label="Dettagli patrimonio"><i data-lucide="arrow-up-right"></i></button></div></div>
+  <div class="v12-wealth-split"><div><span>Patrimonio netto comune</span><b id="v12-shared-worth" data-private-amount>—</b></div></div>
   <div class="v12-month-pulse">
     <button onclick="go('movements')"><span>Entrate</span><b id="v12-income" data-private-amount>—</b></button>
     <button onclick="go('movements')"><span>Uscite</span><b id="v12-expenses" data-private-amount>—</b></button>
@@ -78,6 +78,7 @@
       <div class="bil-section-head"><h3>Budget mensile</h3><button class="bil-text-link" type="button" onclick="openBudget()" id="bil-budget-action">Imposta</button></div>
       <div id="bil-budget-detail" hidden><progress id="bil-budget-progress" aria-label="Quota di budget utilizzata" value="0" max="100"></progress><p id="bil-budget-copy" data-summary-value></p></div>
     </div>
+    <button class="bil-text-link bil-monthly-link" type="button" onclick="openMonthlyReport()">Report mensile <i data-lucide="chevron-right"></i></button>
   </section>
   <section class="bil-surface" aria-labelledby="bil-upcoming-title">
     <div class="bil-section-head"><h2 id="bil-upcoming-title">Prossimi 30 giorni</h2><button class="bil-text-link" type="button" onclick="openAgendaPanel()">Agenda <i data-lucide="chevron-right"></i></button></div>
@@ -366,6 +367,7 @@
 <label class="bil-modern-only bil-range-control" hidden>Periodo <select id="bil-wealth-range" onchange="renderAnalytics()"><option value="6">6 mesi</option><option value="12" selected>12 mesi</option></select></label>
 </div>
 <div class="chartbox-lg"><canvas id="wealthAnalysisChart"></canvas></div>
+<details class="bil-history-data"><summary>Valori per mese</summary><table id="analysis-history-table" aria-label="Storico del patrimonio personale"><thead><tr><th>Mese</th><th>Patrimonio</th><th>Origine</th></tr></thead><tbody></tbody></table></details>
 <div class="bil-modern-only bil-chart-legend" hidden><span><i class="bil-legend-dot"></i> Snapshot</span><span><i class="bil-legend-triangle"></i> Stima dai dati BIL</span></div>
 <small id="analysis-history-estimate-note" hidden>Triangoli arancioni: stime dai dati BIL. Per i depositi senza uno storico completo si usa l’ultimo saldo registrato come riferimento.</small>
 </div>
@@ -458,6 +460,7 @@
       <label>Orizzonte (mesi)<input id="goal-sim-duration" type="number" min="1" max="600" step="1" inputmode="numeric" required></label>
       <label>Accantonamento al mese (€)<input id="goal-sim-monthly" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" required></label>
     </div>
+    <label class="goal-share" id="goal-sim-share-field" hidden>La tua quota (%)<input id="goal-sim-share" type="number" min="0" max="100" step="1" inputmode="numeric" value="50" required></label>
     <p class="goal-muted" id="goal-sim-basis"></p>
     <div class="goal-actions">
       <button type="button" id="goal-sim-acct-reset">Usa il ritmo registrato</button>
@@ -528,7 +531,8 @@
 <div class="profile-wealth-meta"><b id="profile-wealth-change">—</b><span>andamento disponibile</span></div>
 </div>
 <div class="profile-wealth-chart"><canvas id="profileWealthTrendChart"></canvas></div>
-<div class="privacy-note">Solo conti personali, investimenti e conti deposito. Gli obiettivi comuni restano nel patrimonio della coppia in Home.</div>
+<details class="bil-history-data"><summary>Valori per mese</summary><table id="profile-history-table" aria-label="Storico del patrimonio personale"><thead><tr><th>Mese</th><th>Patrimonio</th><th>Origine</th></tr></thead><tbody></tbody></table></details>
+<div class="privacy-note">Solo conti personali, investimenti e conti deposito. Passività e debiti sono sottratti. Il patrimonio comune appare separatamente in Home.</div>
 </div>
 <div class="profile-month-pair">
 <div class="profile-month-card">
@@ -650,8 +654,8 @@
 </nav>
 <button aria-label="Nuovo movimento" class="round floating-add" onclick="openAdd('spesa')"><i data-lucide="plus"></i></button>
 <div class="overlay" id="overlay" onclick="closeSheets()"></div>
-<div class="sheet bil-quick-sheet" id="bil-quick-sheet">
-<div class="handle"></div><h3>Aggiungi</h3>
+<div class="sheet bil-quick-sheet" id="bil-quick-sheet" role="dialog" aria-modal="true" aria-labelledby="bil-quick-title">
+<div class="handle"></div><h3 id="bil-quick-title">Aggiungi</h3>
 <div class="bil-quick-grid">
   <button type="button" onclick="openAdd('spesa')"><i data-lucide="receipt-text"></i>Spesa</button>
   <button type="button" onclick="openAdd('entrata')"><i data-lucide="plus-circle"></i>Entrata</button>
@@ -1073,7 +1077,7 @@
 <div class="fullpanel" id="panel-wealth-detail">
   <div class="panel-head"><button onclick="closeV105Panel('wealth-detail')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">Quadro patrimoniale</div><h2>Patrimonio</h2></div></div>
   <div class="panel-body v129-wealth-page">
-    <section class="v129-wealth-hero"><span>Patrimonio disponibile</span><strong id="v129-total">€ 0</strong><small id="v129-caption">Personale + patrimonio comune</small></section>
+    <section class="v129-wealth-hero"><span>Patrimonio netto personale</span><strong id="v129-total">€ 0</strong></section>
     <section class="v129-section"><div class="v129-section-title"><div><span>IL TUO PATRIMONIO</span><h3 id="v129-person-title">Personale</h3></div><b id="v129-person-net">€ 0</b></div><div id="v129-person-list" class="v129-breakdown"></div></section>
     <section class="v129-section"><div class="v129-section-title"><div><span>INSIEME</span><h3>Patrimonio comune</h3></div><b id="v129-shared-net">€ 0</b></div><div id="v129-shared-list" class="v129-breakdown"></div><p class="v129-model-note" id="v129-model-note"></p></section>
     <section class="v129-audit"><div class="v129-audit-icon"><i data-lucide="check-check"></i></div><div><b>Coerenza patrimoniale</b><p>Trasferimenti verso obiettivi, conti deposito e investimenti cambiano la composizione del patrimonio, non sono spese. Entrate e spese restano flussi separati.</p></div></section>
@@ -1098,7 +1102,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.14</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.15</em></div>
 </div></section>
 
 </div></div>
@@ -1123,7 +1127,7 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.14"></script>
-<script src="js/traguardi.js?v=21.8.14"></script>
+<script src="js/app.js?v=21.8.15"></script>
+<script src="js/traguardi.js?v=21.8.15"></script>
 </body>
 </html>
