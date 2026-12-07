@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.9" name="app-version"/>
+<meta content="21.8.10" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,12 +17,12 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.9" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.10" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.9" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.10" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -216,6 +216,13 @@
 </div>
 <div class="v1626-filter-total" id="movement-filter-total" hidden></div>
 <div class="v178-movement-insight" id="v178-movement-insight" hidden></div>
+<details class="analysis-card balance-history transfer-history" id="transfer-history" ontoggle="loadAccountTransfers()">
+  <summary>Trasferimenti tra conti</summary>
+  <button class="secondary" type="button" onclick="openTransferSheet()">Registra trasferimento</button>
+  <p id="transfer-history-status" role="status"></p>
+  <ol id="transfer-history-entries"></ol>
+  <button class="secondary" type="button" id="transfer-history-more" onclick="loadAccountTransfers(true)" hidden>Mostra precedenti</button>
+</details>
 <div id="movements-list"></div>
 </section>
 <section class="view" id="view-house">
@@ -536,7 +543,7 @@
 </div>
 <div class="is-hidden"><span id="profile-invest-pl">€ 0</span></div>
 <div class="card spaced-block" id="profile-investment-list"></div>
-<div class="section-title"><h2>Conti deposito</h2><button onclick="openDepositAdd()">Aggiungi</button></div><p class="quiet" style="margin:-4px 4px 9px">Gli aumenti del saldo vengono conteggiati nel Risparmio mese.</p>
+<div class="section-title"><h2>Conti deposito</h2><button onclick="openDepositAdd()">Aggiungi</button></div><p class="quiet" style="margin:-4px 4px 9px">Gli aumenti inseriti manualmente vengono conteggiati nel Risparmio mese.</p>
 <div class="portfolio-summary">
 <div class="kpi"><div class="k-label">Totale</div><div class="k-value" id="profile-deposit-total">€ 0</div><div class="k-sub">capitale</div></div>
 <div class="kpi"><div class="k-label">Conti</div><div class="k-value" id="profile-deposit-count">0</div><div class="k-sub">registrati</div></div>
@@ -743,6 +750,21 @@
 <div class="field"><label>Regolazione tra voi</label><select id="edit-settlement-status"><option value="pending">Da regolare</option><option value="settled">Già regolata</option></select></div>
 <button class="primary" type="submit">Salva modifiche</button>
 <button class="secondary danger-btn" onclick="deleteEditedExpense()" type="button">Elimina spesa</button>
+</form>
+</div>
+<div class="sheet" id="transfer-sheet">
+<div class="handle"></div><h3>Registra trasferimento</h3>
+<form class="form" onsubmit="saveAccountTransfer(event)">
+  <p class="quiet">Aggiorna i saldi registrati in BIL. Per spostare denaro usa la tua banca.</p>
+  <div class="field"><label for="transfer-source">Conto di partenza</label><select id="transfer-source" required onchange="alignTransferAccounts()"></select></div>
+  <div class="field"><label for="transfer-target">Conto di arrivo</label><select id="transfer-target" required></select></div>
+  <div class="field"><label for="transfer-amount">Importo in euro</label><input id="transfer-amount" class="amount-input" type="number" inputmode="decimal" min="0.01" step="0.01" required/></div>
+  <p id="transfer-message" role="status"></p>
+  <button class="primary" id="transfer-submit" type="submit">Registra</button>
+  <div class="grid2" id="transfer-setup" hidden>
+    <button class="secondary" type="button" onclick="openAccountEdit()">Aggiungi conto</button>
+    <button class="secondary" type="button" onclick="openDepositAdd()">Aggiungi deposito</button>
+  </div>
 </form>
 </div>
 <div class="sheet" id="account-edit-sheet">
@@ -977,7 +999,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.9</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.10</em></div>
 </div></section>
 
 </div></div>
@@ -1002,6 +1024,6 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.9"></script>
+<script src="js/app.js?v=21.8.10"></script>
 </body>
 </html>

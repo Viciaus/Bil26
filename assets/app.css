@@ -4205,6 +4205,10 @@ html[data-theme="dark"] .v169-privacy-eye[aria-pressed="true"]{background:rgba(2
 .balance-history li>div:last-child{text-align:right}
 .balance-history small,.balance-history time,.balance-history p{display:block;color:var(--bil-muted);font-size:10px;line-height:1.45}
 .balance-history p:empty,.balance-history button[hidden]{display:none}
+.transfer-history{margin:8px 0 14px}
+.transfer-history summary+button{margin-top:12px}
+#transfer-setup[hidden],#transfer-message:empty{display:none}
+#transfer-message{font-size:12px;line-height:1.45}
 #view-analytics .chartbox-lg{height:205px}
 #view-analytics .wealth-capacity-grid{gap:8px}
 #view-analytics .wealth-capacity-grid .metric{padding:13px;border-radius:16px}

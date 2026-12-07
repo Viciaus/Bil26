@@ -1,10 +1,10 @@
-const BIL_VERSION='21.8.9';
-const SHELL_CACHE='bil-v21-8-9';
-const STATIC_CACHE='bil-v21-8-9-static';
+const BIL_VERSION='21.8.10';
+const SHELL_CACHE='bil-v21-8-10';
+const STATIC_CACHE='bil-v21-8-10-static';
 const CDN_CACHE='bil-v21-8-5-cdn';
 const SHELL=[
   './','./index.html','./privacy.html','./terms.html',
-  './assets/app.css?v=21.8.9','./js/app.js?v=21.8.9','./manifest.webmanifest?v=21.8.9',
+  './assets/app.css?v=21.8.10','./js/app.js?v=21.8.10','./manifest.webmanifest?v=21.8.10',
   './assets/opel-mokka-2023.png','./apple-touch-icon.png','./favicon-32.png','./icon-192.png','./icon-512.png'
 ];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(SHELL_CACHE).then(c=>c.addAll(SHELL)))});

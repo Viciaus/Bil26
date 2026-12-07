@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.9';
+const APP_VERSION='21.8.10';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -1751,6 +1751,10 @@ async function logout(){
   const history=document.getElementById('balance-history');
   if(history)history.open=false;
   loadBalanceHistory();
+  const transfers=document.getElementById('transfer-history');
+  if(transfers)transfers.open=false;
+  transferDraft=null;
+  loadAccountTransfers();
   document.getElementById('auth').classList.add('open');
 }
 async function boot(){
@@ -3131,6 +3135,7 @@ function pendingBankMovementHTML(){
   return `<div class="v215-pending-bank"><div class="month-title v164-month-title"><span>REVOLUT · DA VERIFICARE</span><span>${rows.length}</span></div><div class="card list v128-movement-list">${rows.map(x=>`<button class="row tap-row movement-row-v128 v164-movement-row v165-movement-row v215-pending-row" style="width:100%;background:transparent;text-align:left" onclick="openInboxEdit('${escapeHTML(x.id)}')"><div class="row-icon"><i data-lucide="landmark"></i></div><div class="row-main"><div class="row-title">${escapeHTML(x.title)}</div><div class="row-sub v165-row-meta"><span class="v165-movement-context pending"><i></i>Da verificare</span><span>${dateIT(x.date)}</span><span class="movement-origin-badge">Revolut</span></div></div><div class="row-amount">${eur(x.amount)}</div></button>`).join('')}</div></div>`;
 }
 function renderMovements(){
+  if(document.getElementById('transfer-history')?.open)loadAccountTransfers();
   const all=allMovements(),mk=monthKey(),fm=financialMonthModel(currentLoggedPartner(),mk),month=fm.movements.rows,out=fm.movements.byType.all,inc=fm.movements.byType.entrate;
   const summary=document.getElementById('movement-summary');if(summary){const balance=inc-out;summary.innerHTML=`<div class="v1623-summary-cell"><span>Entrate</span><b class="positive">${eur(inc)}</b></div><div class="v1623-summary-cell"><span>Uscite</span><b>${eur(out)}</b></div><div class="v1623-summary-balance"><span>Saldo del mese</span><b class="${balance>=0?'positive':''}">${balance>=0?'+':''}${eur(balance)}</b><small>${month.length} movimenti</small></div>`;}
   const filterTotal=document.getElementById('movement-filter-total');
@@ -3845,7 +3850,7 @@ function openInvestmentEdit(id){
 function saveInvestmentEdit(e){e.preventDefault();const id=document.getElementById('investment-edit-id').value,x=state.investimenti.find(v=>String(v.id)===String(id));if(!x)return;const old=x.isin;x.isin=document.getElementById('investment-edit-isin').value.trim().toUpperCase();x.shares=+document.getElementById('investment-edit-shares').value||0;x.buyPrice=+document.getElementById('investment-edit-buy').value||0;x.date=document.getElementById('investment-edit-date').value;x.partner=currentLoggedPartner();const cp=+document.getElementById('investment-edit-current').value;if(cp>=0&&x.isin)state.isinPrices[x.isin]=cp;if(old!==x.isin&&state.isinPrices[old]!==undefined&&state.isinPrices[x.isin]===undefined)state.isinPrices[x.isin]=state.isinPrices[old];currentProfile=x.partner;closeSheets();save();if(isProfileViewActive())renderProfile(currentProfile)}
 
 function depositRow(x){const amount=+x.amount||0,rate=+x.rate||0,start=x.date||x.openDate,maturity=x.maturity;let days=0;if(start&&maturity)days=Math.max(0,Math.round((new Date(maturity+'T12:00')-new Date(start+'T12:00'))/86400000));const gross=amount*(rate/100)*(days?days/365:1);const until=maturity?Math.ceil((new Date(maturity+'T12:00')-new Date())/86400000):null;return `<button class="deposit-card tap-row" style="width:100%;background:transparent;text-align:left" onclick="openDepositEdit('${x.id}')"><div class="deposit-icon"><i data-lucide="landmark"></i></div><div class="deposit-main"><b>${escapeHTML(x.name||x.bank||'Conto deposito')}</b><small>${escapeHTML(x.bank||'')}${rate?` · ${rate.toFixed(2)}% lordo`:''}${maturity?` · scadenza ${dateIT(maturity)}`:''}</small>${rate?`<div class="deposit-interest">Interesse lordo stimato ${eur(gross)}${until!=null?` · ${until>0?until+' giorni':'scaduto'}`:''}</div>`:''}</div><div class="deposit-amount">${eur(amount)}</div></button>`}
-function openDepositAdd(){document.getElementById('deposit-edit-title').textContent='Nuovo conto deposito';document.getElementById('deposit-edit-id').value='';document.getElementById('deposit-edit-name').value='';document.getElementById('deposit-edit-bank').value='';document.getElementById('deposit-edit-amount').value='';document.getElementById('deposit-edit-rate').value='';document.getElementById('deposit-edit-date').value=today();document.getElementById('deposit-edit-maturity').value='';document.getElementById('deposit-edit-partner').value=currentProfile||currentLoggedPartner()||'Marina';document.getElementById('deposit-delete-btn').style.display='none';openSheet('deposit-edit-sheet')}
+function openDepositAdd(){document.getElementById('deposit-edit-title').textContent='Nuovo conto deposito';document.getElementById('deposit-edit-id').value='';document.getElementById('deposit-edit-name').value='';document.getElementById('deposit-edit-bank').value='';document.getElementById('deposit-edit-amount').value='';document.getElementById('deposit-edit-rate').value='';document.getElementById('deposit-edit-date').value=today();document.getElementById('deposit-edit-maturity').value='';document.getElementById('deposit-edit-partner').value=currentLoggedPartner()||currentProfile||'Marina';document.getElementById('deposit-delete-btn').style.display='none';openSheet('deposit-edit-sheet')}
 function openDepositEdit(id){const x=state.contiDeposito.find(v=>String(v.id)===String(id));if(!x)return;document.getElementById('deposit-edit-title').textContent='Modifica conto deposito';document.getElementById('deposit-edit-id').value=x.id;document.getElementById('deposit-edit-name').value=x.name||'';document.getElementById('deposit-edit-bank').value=x.bank||'';document.getElementById('deposit-edit-amount').value=+x.amount||0;document.getElementById('deposit-edit-rate').value=x.rate??'';document.getElementById('deposit-edit-date').value=x.date||x.openDate||'';document.getElementById('deposit-edit-maturity').value=x.maturity||'';document.getElementById('deposit-edit-partner').value=x.partner||currentProfile;document.getElementById('deposit-delete-btn').style.display='block';openSheet('deposit-edit-sheet')}
 function saveDepositEdit(e){
   e.preventDefault();
@@ -3882,13 +3887,165 @@ function openAccountEdit(id=''){
   document.getElementById('account-edit-id').value=x?.id||'';
   document.getElementById('account-edit-name').value=x?.name||'';
   document.getElementById('account-edit-type').value=x?.type||'checking';
-  document.getElementById('account-edit-owner').value=x?.owner||'Comune';
+  const owner=document.getElementById('account-edit-owner'),profile=currentLoggedPartner();
+  for(const option of owner.options)option.disabled=option.value!=='Comune'&&option.value!==profile;
+  owner.value=x?.owner||'Comune';
   document.getElementById('account-edit-balance').value=x?.balance??'';
   document.getElementById('account-delete-btn').style.display=x?'block':'none';openSheet('account-edit-sheet');
 }
 function saveAccountEdit(e){e.preventDefault();let id=document.getElementById('account-edit-id').value,x=id?state.accounts.find(a=>String(a.id)===String(id)):null;if(!x){x={id:uid()};state.accounts.push(x)}x.name=document.getElementById('account-edit-name').value.trim();x.type=document.getElementById('account-edit-type').value;x.owner=document.getElementById('account-edit-owner').value;x.balance=+document.getElementById('account-edit-balance').value||0;audit(id?'update':'create',x.name,{balance:x.balance});closeSheets();save()}
 async function deleteAccountEdit(){const id=document.getElementById('account-edit-id').value,x=state.accounts.find(a=>String(a.id)===String(id));if(!x)return;if(!await askConfirm('Elimina conto',`Eliminare “${x.name}”?`))return;softDelete('accounts',x,x.name);state.accounts=state.accounts.filter(a=>String(a.id)!==String(id));closeSheets();save()}
 
+let transferDraft=null;
+let transferSaving=false;
+let transferHistoryRequest=0;
+let transferHistoryCursor=null;
+
+function transferAccounts(){
+  const owner=currentLoggedPartner();
+  if(!owner)return [];
+  return [
+    ...(state.accounts||[]).filter(row=>row.type!=='liability'&&(row.owner===owner||row.owner==='Comune'))
+      .map(row=>({kind:'account',id:String(row.id),label:`${row.name||'Conto'} · ${row.owner==='Comune'?'Comune':'Personale'}`,balance:row.balance})),
+    ...(state.contiDeposito||[]).filter(row=>row.partner===owner)
+      .map(row=>({kind:'deposit',id:String(row.id),label:`${row.name||'Conto deposito'} · Deposito`,balance:row.amount}))
+  ];
+}
+function openTransferSheet(){
+  if(transferSaving||!window.__currentUserId)return;
+  if(transferDraft?.user!==window.__currentUserId)transferDraft=null;
+  const accounts=transferAccounts();
+  const source=document.getElementById('transfer-source');
+  const target=document.getElementById('transfer-target');
+  const amount=document.getElementById('transfer-amount');
+  const message=document.getElementById('transfer-message');
+  const pending=transferDraft?.params;
+  const option=row=>new Option(`${row.label} · ${eur(row.balance)}`,JSON.stringify([row.kind,row.id]));
+  for(const select of [source,target])select.replaceChildren(...accounts.map(option));
+  if(pending){
+    source.value=JSON.stringify([pending.p_source_kind,pending.p_source_id]);
+    target.value=JSON.stringify([pending.p_target_kind,pending.p_target_id]);
+  }
+  alignTransferAccounts();
+  amount.value=pending?.p_amount??'';
+  const unavailable=accounts.length<2&&!pending;
+  source.disabled=target.disabled=amount.disabled=Boolean(pending)||unavailable;
+  document.getElementById('transfer-setup').hidden=!unavailable;
+  document.getElementById('transfer-submit').disabled=unavailable;
+  message.textContent=pending?'Verifica l’esito del trasferimento già inviato.':unavailable?'Aggiungi almeno due conti o depositi in BIL.':'';
+  openSheet('transfer-sheet');
+}
+function alignTransferAccounts(){
+  const source=document.getElementById('transfer-source'),target=document.getElementById('transfer-target');
+  for(const option of target.options)option.disabled=option.value===source.value;
+  if(!target.value||target.value===source.value)target.value=Array.from(target.options).find(option=>!option.disabled)?.value??'';
+}
+async function saveAccountTransfer(event){
+  event.preventDefault();
+  if(transferSaving||storageMode!=='v59'||!window.__currentUserId)return;
+  const user=window.__currentUserId;
+  const source=document.getElementById('transfer-source'),target=document.getElementById('transfer-target');
+  const amount=document.getElementById('transfer-amount'),message=document.getElementById('transfer-message');
+  const submit=document.getElementById('transfer-submit');
+  if(transferDraft?.user!==user)transferDraft=null;
+  if(!transferDraft){
+    const value=Number(amount.value);
+    if(!source.value||!target.value||source.value===target.value||!Number.isFinite(value)||value<=0||!amount.validity.valid){
+      message.textContent='Scegli due conti diversi e inserisci un importo valido.';
+      return;
+    }
+    const [sourceKind,sourceId]=JSON.parse(source.value),[targetKind,targetId]=JSON.parse(target.value);
+    transferDraft={user,params:{p_id:crypto.randomUUID(),p_expected_version:remoteVersion,
+      p_source_kind:sourceKind,p_source_id:sourceId,p_target_kind:targetKind,p_target_id:targetId,p_amount:value}};
+  }
+  transferSaving=true;
+  const draft=transferDraft;
+  source.disabled=target.disabled=amount.disabled=submit.disabled=true;
+  message.textContent='Registrazione in corso…';
+  try{
+    const {data,error}=await sb.rpc('bil_record_account_transfer',draft.params);
+    if(window.__currentUserId!==user)return;
+    if(error){
+      if(error.code==='22023'||error.code==='42501'){
+        transferDraft=null;
+        message.textContent=error.message;
+      }else{
+        message.textContent='Esito da verificare. Tocca Registra per controllare lo stesso trasferimento.';
+      }
+      return;
+    }
+    if(data?.conflict){
+      transferDraft=null;
+      closeSheets();
+      await load();
+      if(window.__currentUserId===user)toast('Saldi aggiornati. Riapri il trasferimento per confermare.');
+      return;
+    }
+    if(!data?.recorded)throw new Error('Risposta senza conferma del trasferimento');
+    transferDraft=null;
+    closeSheets();
+    toast('Trasferimento registrato');
+    try{
+      await load();
+      if(window.__currentUserId===user&&activeViewName()==='movements')renderMovements();
+    }catch(err){
+      console.warn('Aggiornamento saldi dopo il trasferimento',err);
+      if(window.__currentUserId===user)toast('Trasferimento registrato. Ricarica BIL per vedere i nuovi saldi.');
+    }
+  }catch(err){
+    console.warn('Registrazione trasferimento',err);
+    if(window.__currentUserId===user)message.textContent=transferDraft
+      ? 'Esito da verificare. Tocca Registra per controllare lo stesso trasferimento.'
+      : 'Ricarica BIL per aggiornare i saldi.';
+  }finally{
+    transferSaving=false;
+    if(window.__currentUserId===user){
+      source.disabled=target.disabled=amount.disabled=Boolean(transferDraft);
+      submit.disabled=false;
+    }
+  }
+}
+async function loadAccountTransfers(older=false){
+  const card=document.getElementById('transfer-history');
+  if(!card)return;
+  const status=document.getElementById('transfer-history-status');
+  const list=document.getElementById('transfer-history-entries');
+  const more=document.getElementById('transfer-history-more');
+  const user=window.__currentUserId;
+  const request=++transferHistoryRequest;
+  if(!older){list.replaceChildren();transferHistoryCursor=null;}
+  more.hidden=true;
+  if(!card.open||!user){status.textContent='';return;}
+  status.textContent='Caricamento dei trasferimenti…';
+  const stillCurrent=()=>request===transferHistoryRequest&&card.open&&window.__currentUserId===user;
+  try{
+    const {data:household,error:householdError}=await sb.rpc('bil_v59_my_household');
+    if(!stillCurrent())return;
+    if(householdError||!household)throw householdError||new Error('Gruppo familiare non disponibile');
+    let query=sb.from('bil_account_transfers').select('id,source_name,target_name,amount,recorded_at,shared')
+      .eq('household_id',household).order('recorded_at',{ascending:false}).order('id',{ascending:false}).limit(26);
+    if(older&&transferHistoryCursor){
+      const {recorded_at:date,id}=transferHistoryCursor;
+      query=query.or(`recorded_at.lt.${date},and(recorded_at.eq.${date},id.lt.${id})`);
+    }
+    const {data,error}=await query;
+    if(!stillCurrent())return;
+    if(error)throw error;
+    const rows=data||[];
+    const date=new Intl.DateTimeFormat('it-IT',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Rome'});
+    list.insertAdjacentHTML('beforeend',rows.slice(0,25).map(row=>`<li><div><strong>${escapeHTML(row.source_name)} → ${escapeHTML(row.target_name)}</strong>
+      <small>${row.shared?'Comune':'Visibile nel tuo profilo'}</small></div>
+      <div><b>${eur(row.amount)}</b><time datetime="${escapeHTML(row.recorded_at)}">${date.format(new Date(row.recorded_at))}</time></div></li>`).join(''));
+    status.textContent=list.childElementCount?'':'Non ci sono ancora trasferimenti registrati.';
+    transferHistoryCursor=rows.length>25?rows[24]:null;
+    more.hidden=!transferHistoryCursor;
+  }catch(err){
+    if(!stillCurrent())return;
+    console.warn('Storico trasferimenti non disponibile',err);
+    status.textContent='Trasferimenti momentaneamente non disponibili.';
+    more.hidden=!transferHistoryCursor;
+  }
+}
 
 
 const AUTO_ETF_SOURCES={
