@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.13" name="app-version"/>
+<meta content="21.8.14" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,13 +17,14 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.13" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.14" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.13" rel="stylesheet"/>
-<link href="assets/panoramica.css?v=21.8.13" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.14" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.14" rel="stylesheet"/>
+<link href="assets/traguardi.css?v=21.8.14" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -345,7 +346,7 @@
 <div class="segmented analysis-segments analysis-v90-tabs">
 <button class="active" onclick="setAnalysisSegment('overview',this)">Quadro</button>
 <button onclick="setAnalysisSegment('goals',this)">Obiettivi</button>
-<button onclick="setAnalysisSegment('ai',this)">Insight</button>
+<button id="analysis-insight-tab" onclick="setAnalysisSegment('ai',this)">Insight</button>
 </div>
 <div class="segment-pane active" id="analysis-overview">
 <div class="personal-wealth-hero v174-analysis-hero">
@@ -434,21 +435,63 @@
 </div>
 <div class="section-title"><h2>Stato degli obiettivi</h2><span class="v74-tag">entrambi i partner</span></div>
 <div class="couple-goals-list" id="couple-goals-list"></div>
+<button class="secondary full-action spaced-action" type="button" onclick="openCoupleGoalSimulator()">Simula un obiettivo di coppia</button>
 <div class="section-title"><h2>Priorità di coppia</h2></div>
 <div class="ai-suggestion-stack" id="couple-goals-suggestions"></div>
 </div>
 <div class="segment-pane" id="analysis-ai">
 <div class="ai-v90-hero">
 <div class="ai-v90-icon"><i data-lucide="brain-circuit"></i></div>
-<div><div class="eyebrow">BIL AI locale</div><h2>Suggerimenti sul tuo patrimonio</h2><p>Le analisi personali usano esclusivamente i dati dell’utente che ha effettuato l’accesso; gli obiettivi di coppia sono trattati separatamente.</p></div>
+<div><h2>Traguardi e strumenti</h2><p>Prova scenari personali o di coppia con i dati registrati in BIL.</p></div>
 </div>
+<section class="analysis-card goal-simulator" id="goal-simulator" aria-labelledby="goal-simulator-title">
+  <h2 id="goal-simulator-title">Simula un traguardo</h2>
+  <div class="goal-controls">
+    <label>Ambito<select id="goal-sim-scope"><option value="personal">Personale</option><option value="common">Di coppia</option></select></label>
+    <label>Traguardo<select id="goal-sim-preset"></select></label>
+  </div>
+  <div id="goal-sim-empty" hidden><p>Imposta un importo obiettivo per un fondo comune per iniziare.</p><button class="secondary" type="button" onclick="go('objectives')">Apri obiettivi</button></div>
+  <div id="goal-sim-body">
+    <div class="goal-controls">
+      <label>Capitale iniziale (€)<input id="goal-sim-initial" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" required></label>
+      <label>Importo da raggiungere (€)<input id="goal-sim-target" type="number" min="0.01" max="1000000000" step="0.01" inputmode="decimal" required></label>
+      <label>Orizzonte (mesi)<input id="goal-sim-duration" type="number" min="1" max="600" step="1" inputmode="numeric" required></label>
+      <label>Accantonamento al mese (€)<input id="goal-sim-monthly" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" required></label>
+    </div>
+    <p class="goal-muted" id="goal-sim-basis"></p>
+    <div class="goal-actions">
+      <button type="button" id="goal-sim-acct-reset">Usa il ritmo registrato</button>
+      <button type="button" id="goal-sim-add">Prova +50 € al mese</button>
+    </div>
+    <div id="goal-sim-result" aria-live="polite"></div>
+    <p class="goal-muted">Simulazione con versamenti costanti. Interessi, inflazione e rendimenti non sono inclusi.</p>
+  </div>
+</section>
+<section class="analysis-card goal-simulator" id="goal-instruments" aria-labelledby="goal-instruments-title">
+  <h2 id="goal-instruments-title">Confronta gli strumenti</h2>
+  <label class="goal-instrument-label">Orizzonte del confronto
+    <select id="goal-instrument-horizon">
+      <option value="plan">Quello del traguardo</option>
+      <option value="short">Fino a un anno</option>
+      <option value="middle">Da uno a cinque anni</option>
+      <option value="long">Oltre cinque anni</option>
+    </select>
+  </label>
+  <p class="goal-muted" id="goal-instrument-context" aria-live="polite"></p>
+  <div class="goal-instrument-grid">
+    <article><h3>Conto deposito</h3><dl><div><dt>Accesso al denaro</dt><dd>Dipende dal vincolo e dalle condizioni di svincolo.</dd></div><div><dt>Da verificare</dt><dd>Interessi, spese, bollo e garanzia applicabile.</dd></div></dl><a href="https://economiapertutti.bancaditalia.it/strumenti/glossario/conto-di-deposito/" target="_blank" rel="noopener noreferrer">Guida Banca d’Italia</a></article>
+    <article><h3>BOT</h3><dl><div><dt>Accesso al denaro</dt><dd>Alla scadenza. Prima puoi vendere al prezzo di mercato.</dd></div><div><dt>Da verificare</dt><dd>Scadenza, rendimento netto, commissioni e rischio emittente.</dd></div></dl><a href="https://economiapertutti.bancaditalia.it/aree-tematiche/risparmio-e-investimenti/i-titoli-di-stato/index.html" target="_blank" rel="noopener noreferrer">Guida Banca d’Italia</a></article>
+    <article><h3>ETF diversificato</h3><dl><div><dt>Accesso al denaro</dt><dd>Tramite vendita, a un prezzo che può variare anche molto.</dd></div><div><dt>Da verificare</dt><dd>Indice, costi, rischio e periodo di detenzione indicato nel KID.</dd></div></dl><a href="https://economiapertutti.bancaditalia.it/strumenti/glossario/kid/" target="_blank" rel="noopener noreferrer">Come leggere il KID</a></article>
+  </div>
+</section>
 <div class="section-title"><h2>Suggerimenti prioritari</h2></div>
 <div class="ai-suggestion-stack" id="wealth-ai-suggestions"></div>
 <div class="section-title"><h2>Check personale</h2></div>
 <div class="financial-health-grid" id="financial-health-grid"></div>
-<div class="section-title"><h2>Chiedi a BIL</h2><span class="v74-tag">risposta locale</span></div>
+<div class="section-title"><h2>Chiedi a BIL</h2><span class="v74-tag">analisi locale</span></div>
 <div class="bil-ask-card wealth-ai-ask">
 <div class="bil-ask-suggestions">
+<button onclick="askWealthAIPreset('Come sono cambiate le mie spese rispetto al mese scorso?')">Spese del mese</button>
 <button onclick="askWealthAIPreset('Come posso arrivare prima a 100.000 euro?')">Verso 100k</button>
 <button onclick="askWealthAIPreset('Il mio fondo di emergenza è sufficiente?')">Fondo emergenza</button>
 <button onclick="askWealthAIPreset('Come stanno andando gli obiettivi di coppia?')">Obiettivi di coppia</button>
@@ -1055,7 +1098,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.13</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.14</em></div>
 </div></section>
 
 </div></div>
@@ -1080,6 +1123,7 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.13"></script>
+<script src="js/app.js?v=21.8.14"></script>
+<script src="js/traguardi.js?v=21.8.14"></script>
 </body>
 </html>

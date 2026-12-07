@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.13';
+const APP_VERSION='21.8.14';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -1886,6 +1886,7 @@ async function logout(){
   if(transfers)transfers.open=false;
   transferDraft=null;
   loadAccountTransfers();
+  window.renderGoalSimulator?.();
   document.getElementById('auth').classList.add('open');
 }
 async function boot(){
@@ -5050,6 +5051,7 @@ function wealthAISuggestions(){
   return items.slice(0,5);
 }
 function renderWealthAI(){
+  window.renderGoalSimulator?.();
   const host=document.getElementById('wealth-ai-suggestions'),health=document.getElementById('financial-health-grid');
   const items=wealthAISuggestions();
   if(host)host.innerHTML=items.map(x=>`<div class="ai-suggestion ${x.level}"><div class="ai-suggestion-icon"><i data-lucide="${x.icon}"></i></div><div><b>${escapeHTML(x.title)}</b><p>${escapeHTML(x.copy)}</p></div></div>`).join('');
@@ -5066,9 +5068,35 @@ function renderWealthAI(){
     ['Storico personale',snaps+' snapshot',snaps>=3?'good':'info']
   ].map(([l,v,c])=>`<div class="health-mini ${c}"><span>${l}</span><b>${v}</b></div>`).join('');
 }
+function explainPersonalSpending(owner,now=new Date()){
+  const month=monthKey(now),previous=monthKey(new Date(now.getFullYear(),now.getMonth()-1,1));
+  const days=Math.min(now.getDate(),new Date(now.getFullYear(),now.getMonth(),0).getDate());
+  const latest=new Map(),earlier=new Map();
+  for(const entry of normalizedTransactions()){
+    if(entry.kind!=='expense'||!/^\d{4}-\d{2}-\d{2}/.test(entry.date)||Number(entry.date.slice(8,10))>days)continue;
+    const period=entry.date.slice(0,7);
+    const totals=period===month?latest:period===previous?earlier:null;
+    const amount=totals?transactionPersonalShare(entry,owner):0;
+    if(amount>0){
+      const category=entry.category||'Altro';
+      totals.set(category,(totals.get(category)||0)+amount);
+    }
+  }
+  const sum=map=>[...map.values()].reduce((total,amount)=>total+amount,0);
+  if(!earlier.size)return `Nei primi ${days} giorni del mese risultano ${eur(sum(latest))} di uscite personali. BIL non ha uscite registrate negli stessi giorni del mese precedente per fare il confronto.`;
+  const delta=sum(latest)-sum(earlier);
+  const difference=Math.abs(delta)<.005?'le uscite sono stabili':`le uscite sono ${delta>0?'salite':'scese'} di ${eur(Math.abs(delta))}`;
+  const changes=[...new Set([...latest.keys(),...earlier.keys()])].map(category=>({
+    category,delta:(latest.get(category)||0)-(earlier.get(category)||0)
+  })).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta));
+  const drivers=changes.filter(row=>Math.abs(row.delta)>=.005).slice(0,3).map(row=>
+    `${row.category} ${row.delta>0?'+':'−'}${eur(Math.abs(row.delta))}`);
+  return `Confronto sui primi ${days} giorni di ${monthLabel(month,true)} e ${monthLabel(previous,true)}: ${difference} (${eur(sum(latest))} contro ${eur(sum(earlier))}).${drivers.length?' Variazioni principali: '+drivers.join(', ')+'.':''}`;
+}
 function wealthAIAnswer(question){
   const q=String(question||'').toLowerCase(),name=currentLoggedPartner();
   if(!name)return 'Profilo personale non disponibile.';
+  if(/spes[aeo]|uscite|perché.*risparm|risparm.*mese scorso/.test(q))return explainPersonalSpending(name);
   const current=Math.max(0,analysisPersonalWealth(name)),monthly=avgCompletedRealSaving(name,6),plans=milestonePlanDefinitions();
   if(/obiettiv.*coppia|coppia|condivis/.test(q)){
     const rows=coupleGoalRows().filter(x=>x.target>0&&x.remaining>0);
