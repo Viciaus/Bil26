@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.15" name="app-version"/>
+<meta content="21.8.16" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,14 +17,14 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.15" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.16" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.15" rel="stylesheet"/>
-<link href="assets/panoramica.css?v=21.8.15" rel="stylesheet"/>
-<link href="assets/traguardi.css?v=21.8.15" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.16" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.16" rel="stylesheet"/>
+<link href="assets/traguardi.css?v=21.8.16" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -610,28 +610,19 @@
 </div>
 <div class="quote-auto-actions"><button onclick="openInvestmentLive()">Manuale</button></div>
 </div>
-<div class="pac-hero">
+<section class="pac-hero" aria-labelledby="profile-pac-title">
 <div class="pac-head">
-<div>
-<b id="profile-pac-title">Portafoglio ETF</b>
-<small id="profile-pac-subtitle">Piano di accumulo</small>
-</div>
-<div class="pac-value">
-<strong id="profile-invest-current">€ 0</strong>
-<small id="profile-invest-pl-inline">—</small>
-</div>
+<div><b id="profile-pac-title">Portafoglio ETF</b><small id="profile-pac-subtitle">Piano di accumulo</small></div>
+<div class="pac-value"><small>Valore stimato attuale</small><strong id="profile-invest-current">—</strong><small id="profile-invest-pl-inline">—</small></div>
 </div>
 <div class="pac-kpis">
-<div><span>Versato</span><b id="profile-invest-cost">€ 0</b></div>
-<div><span>Quote</span><b id="profile-invest-shares">0</b></div>
-<div><span>PMC</span><b id="profile-invest-pmc">€ 0</b></div>
-<div><span>Rendimento</span><b id="profile-invest-pl-pct">0%</b></div>
+<div><span>Capitale investito</span><b id="profile-invest-cost">—</b></div>
+<div><span>Acquisti del mese</span><b id="profile-invest-month">—</b></div>
+<div><span>Media ultimi 6 mesi</span><b id="profile-invest-average">—</b></div>
+<div><span>Ultimo acquisto</span><b id="profile-invest-last">—</b></div>
 </div>
-<div class="pac-chart"><canvas id="profileInvestmentTrendChart"></canvas></div>
-<div class="chart-explainer"><span class="bar"><i></i>Versamenti mensili</span><span class="line"><i></i>Capitale cumulato</span></div>
-<div class="chart-note">Le colonne mostrano quanto hai versato ogni mese; la linea mostra il capitale totale investito. Il valore di mercato e il rendimento sono separati sopra.</div>
-</div>
-<div class="is-hidden"><span id="profile-invest-pl">€ 0</span></div>
+<div id="profile-pac-history"></div>
+</section>
 <div class="card spaced-block" id="profile-investment-list"></div>
 <div class="section-title"><h2>Conti deposito</h2><button onclick="openDepositAdd()">Aggiungi</button></div><p class="quiet" style="margin:-4px 4px 9px">Gli aumenti inseriti manualmente vengono conteggiati nel Risparmio mese.</p>
 <div class="portfolio-summary">
@@ -781,7 +772,7 @@
 <div class="field"><label>ISIN</label><input id="investment-edit-isin" maxlength="16" required="" type="text"/></div>
 <div class="field"><label>Numero di quote</label><input id="investment-edit-shares" min="0.000001" required="" step="0.000001" type="number"/></div>
 <div class="field"><label>Prezzo di acquisto</label><input id="investment-edit-buy" min="0.000001" required="" step="0.000001" type="number"/></div>
-<div class="field"><label>Prezzo attuale manuale</label><input id="investment-edit-current" min="0" step="0.000001" type="number"/></div>
+<div class="field"><label for="investment-edit-current">Nuova quotazione manuale (facoltativa)</label><input id="investment-edit-current" min="0.000001" step="0.000001" type="number"/></div>
 <div class="field"><label>Data acquisto</label><input id="investment-edit-date" required="" type="date"/></div>
 <div class="field"><label>Profilo</label><select id="investment-edit-partner"><option>Marina</option><option>Vincenzo</option></select></div>
 <button class="primary" type="submit">Salva modifiche</button>
@@ -820,9 +811,9 @@
 <form class="form" onsubmit="saveInvestmentLiveValue(event)">
 <div class="field"><label>Investimento</label><select id="investment-live-key" onchange="refreshInvestmentLiveSheet()"></select></div>
 <div class="field"><label>Quote possedute</label><input disabled="" id="investment-live-shares"/></div>
-<div class="field"><label>Valore attuale complessivo</label><input class="amount-input" id="investment-live-total" inputmode="decimal" min="0" placeholder="0,00" required="" step="0.01" type="number"/></div>
-<div class="field"><label>Data rilevazione</label><input id="investment-live-date" required="" type="date"/></div>
-<div class="hint">Inserisci il valore totale che vedi oggi nell'app del broker. BIL calcolerà automaticamente il prezzo per quota e aggiornerà P/L, rendimento e grafico.</div>
+<div class="field"><label>Valore attuale complessivo</label><input class="amount-input" id="investment-live-total" inputmode="decimal" min="0.01" placeholder="0,00" required="" step="0.01" type="number"/></div>
+<div class="field"><label>Data rilevazione</label><input id="investment-live-date" onchange="refreshInvestmentLiveSheet()" required="" type="date"/></div>
+<div class="hint">Inserisci il valore in euro indicato dal broker per le quote possedute nella data scelta. BIL ricava il prezzo per quota e conserva la rilevazione nel grafico.</div>
 <button class="primary" type="submit">Aggiorna valore</button>
 </form>
 </div>
@@ -1102,7 +1093,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.15</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.16</em></div>
 </div></section>
 
 </div></div>
@@ -1127,7 +1118,7 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.15"></script>
-<script src="js/traguardi.js?v=21.8.15"></script>
+<script src="js/app.js?v=21.8.16"></script>
+<script src="js/traguardi.js?v=21.8.16"></script>
 </body>
 </html>

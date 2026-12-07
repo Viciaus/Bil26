@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.15';
+const APP_VERSION='21.8.16';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -86,7 +86,10 @@ function localDateKey(d=new Date()){
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 function today(){return romeDateFormatter.format(new Date())}
-function currentPrice(inv){return state.isinPrices?.[inv.isin]!==undefined?Number(state.isinPrices[inv.isin]):Number(inv.buyPrice)||0}
+function currentPrice(inv){
+  const key=String(inv.isin||inv.ticker||'').trim().toUpperCase(),saved=Number(state.isinPrices?.[key]);
+  return Number.isFinite(saved)&&saved>0?saved:Number(inv.buyPrice)||0;
+}
 
 function isLegacyPersonalSpese(x){
   // Historical records created by Inbox/Garage before 18.3 were stored in `spese`
@@ -1259,7 +1262,7 @@ async function loadCommonSnapshots(){
   try{
     const {data:hid,error:e1}=await sb.rpc('bil_v59_my_household');if(e1)throw e1;
     commonSnapshotHouseholdId=hid||null;if(!commonSnapshotHouseholdId)throw new Error('Household non trovato');
-    const {data,error}=await sb.from('bil_v73_common_snapshots').select('month,value,goals,accounts,liabilities,common_expenses,captured_at,month_closed_at').eq('household_id',hid).order('month',{ascending:false}).limit(60);
+    const {data,error}=await sb.from('bil_v73_common_snapshots').select('month,value,goals,accounts,liabilities,common_expenses,captured_at,month_closed_at,components').eq('household_id',hid).order('month',{ascending:false}).limit(60);
     if(error)throw error;
     state.commonSnapshots=(data||[]).reverse().map(x=>({...x,month:String(x.month).slice(0,7)}));commonSnapshotBackendReady=true;
   }catch(err){commonSnapshotBackendReady=false;state.commonSnapshots=[];console.warn('Snapshot comune non disponibile',err)}
@@ -4050,9 +4053,43 @@ function saveIncomeEdit(e){e.preventDefault();const id=document.getElementById('
 
 function openInvestmentEdit(id){
   const x=state.investimenti.find(v=>String(v.id)===String(id));if(!x||!guardMine(x.partner))return;
-  document.getElementById('investment-edit-id').value=x.id;document.getElementById('investment-edit-isin').value=x.isin||'';document.getElementById('investment-edit-shares').value=+x.shares||0;document.getElementById('investment-edit-buy').value=+x.buyPrice||0;document.getElementById('investment-edit-current').value=currentPrice(x)||'';document.getElementById('investment-edit-date').value=x.date||today();document.getElementById('investment-edit-partner').value=x.partner||currentLoggedPartner();lockPartnerSelect('investment-edit-partner');openSheet('investment-edit-sheet');
+  document.getElementById('investment-edit-id').value=x.id;document.getElementById('investment-edit-isin').value=x.isin||'';document.getElementById('investment-edit-shares').value=+x.shares||0;document.getElementById('investment-edit-buy').value=+x.buyPrice||0;document.getElementById('investment-edit-current').value='';document.getElementById('investment-edit-date').value=x.date||today();document.getElementById('investment-edit-partner').value=x.partner||currentLoggedPartner();lockPartnerSelect('investment-edit-partner');openSheet('investment-edit-sheet');
 }
-function saveInvestmentEdit(e){e.preventDefault();const id=document.getElementById('investment-edit-id').value,x=state.investimenti.find(v=>String(v.id)===String(id));if(!x)return;const old=x.isin;x.isin=document.getElementById('investment-edit-isin').value.trim().toUpperCase();x.shares=+document.getElementById('investment-edit-shares').value||0;x.buyPrice=+document.getElementById('investment-edit-buy').value||0;x.date=document.getElementById('investment-edit-date').value;x.partner=currentLoggedPartner();const cp=+document.getElementById('investment-edit-current').value;if(cp>=0&&x.isin)state.isinPrices[x.isin]=cp;if(old!==x.isin&&state.isinPrices[old]!==undefined&&state.isinPrices[x.isin]===undefined)state.isinPrices[x.isin]=state.isinPrices[old];currentProfile=x.partner;closeSheets();save();if(isProfileViewActive())renderProfile(currentProfile)}
+async function saveInvestmentEdit(e){
+  e.preventDefault();
+  const field=key=>document.getElementById('investment-edit-'+key);
+  const x=state.investimenti.find(row=>String(row.id)===field('id').value);
+  if(!x||x.partner!==currentLoggedPartner())return;
+  const isin=field('isin').value.trim().toUpperCase(),shares=field('shares').valueAsNumber,buyPrice=field('buy').valueAsNumber;
+  const date=field('date').value;
+  if(!isin||!(shares>0)||!(buyPrice>0)||!date||date>today())return toast('Verifica ISIN, quote, prezzo e data.');
+  const cp=field('current').valueAsNumber;
+  if(field('current').value&&!(cp>0))return toast('Inserisci un prezzo attuale maggiore di zero oppure lascia il campo vuoto.');
+  const previous={...x},previousPrice=state.isinPrices[isin],previousQuote=state.etfQuotes?.[isin];
+  Object.assign(x,{isin,shares,buyPrice,date});
+  if(cp>0){
+    state.isinPrices[isin]=cp;
+    state.etfQuotes??={};
+    state.etfQuotes[isin]={isin,price:cp,currency:'EUR',source:'Inserimento manuale',asOf:today()};
+  }
+  const button=e.submitter;
+  if(button)button.disabled=true;
+  const saved=await save();
+  if(button)button.disabled=false;
+  if(saved!==true){
+    if(state.investimenti.includes(x)){
+      Object.assign(x,previous);
+      if(cp>0){
+        if(previousPrice===undefined)delete state.isinPrices[isin];else state.isinPrices[isin]=previousPrice;
+        if(previousQuote===undefined)delete state.etfQuotes[isin];else state.etfQuotes[isin]=previousQuote;
+      }
+    }
+    return;
+  }
+  closeSheets();
+  refreshPacAfterChange(x.partner);
+}
+
 
 function depositRow(x){const amount=+x.amount||0,rate=+x.rate||0,start=x.date||x.openDate,maturity=x.maturity;let days=0;if(start&&maturity)days=Math.max(0,Math.round((new Date(maturity+'T12:00')-new Date(start+'T12:00'))/86400000));const gross=amount*(rate/100)*(days?days/365:1);const until=maturity?Math.ceil((new Date(maturity+'T12:00')-new Date())/86400000):null;return `<button class="deposit-card tap-row" style="width:100%;background:transparent;text-align:left" onclick="openDepositEdit('${x.id}')"><div class="deposit-icon"><i data-lucide="landmark"></i></div><div class="deposit-main"><b>${escapeHTML(x.name||x.bank||'Conto deposito')}</b><small>${escapeHTML(x.bank||'')}${rate?` · ${rate.toFixed(2)}% lordo`:''}${maturity?` · scadenza ${dateIT(maturity)}`:''}</small>${rate?`<div class="deposit-interest">Interesse lordo stimato ${eur(gross)}${until!=null?` · ${until>0?until+' giorni':'scaduto'}`:''}</div>`:''}</div><div class="deposit-amount">${eur(amount)}</div></button>`}
 function openDepositAdd(){document.getElementById('deposit-edit-title').textContent='Nuovo conto deposito';document.getElementById('deposit-edit-id').value='';document.getElementById('deposit-edit-name').value='';document.getElementById('deposit-edit-bank').value='';document.getElementById('deposit-edit-amount').value='';document.getElementById('deposit-edit-rate').value='';document.getElementById('deposit-edit-date').value=today();document.getElementById('deposit-edit-maturity').value='';document.getElementById('deposit-edit-partner').value=currentLoggedPartner()||currentProfile||'Marina';document.getElementById('deposit-delete-btn').style.display='none';openSheet('deposit-edit-sheet')}
@@ -4266,7 +4303,7 @@ function quoteDateLabel(v){
   return x.toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'});
 }
 function supportedInvestmentIsins(){
-  return [...new Set((state.investimenti||[]).map(x=>String(x.isin||'').toUpperCase()).filter(x=>AUTO_ETF_SOURCES[x]))];
+  return [...new Set((state.investimenti||[]).filter(x=>x.partner===currentLoggedPartner()).map(x=>String(x.isin||'').toUpperCase()).filter(x=>AUTO_ETF_SOURCES[x]))];
 }
 function setAutoQuoteStatus(text,busy=false){
   const el=document.getElementById('profile-etf-auto-status');
@@ -4285,14 +4322,17 @@ function renderAutoQuoteStatus(name=currentProfile){
 function upsertAutomaticValuation(partner,isin,price,asOf){
   const g=groupInvestments((state.investimenti||[]).filter(x=>x.partner===partner)).find(x=>x.key===isin);
   if(!g||!g.shares)return false;
-  const date=(asOf||today()).slice(0,10),totalValue=g.shares*price,vals=investmentValuations();
+  const date=asOf.slice(0,10),shares=pacSharesOn(g,date);
+  if(!shares)return false;
+  const totalValue=shares*price,vals=investmentValuations();
   const same=vals.find(v=>v.partner===partner&&v.isin===isin&&v.date===date);
   if(same){
+    if(same.auto===false)return false;
     const changed=Math.abs((+same.price||0)-price)>.000001||Math.abs((+same.totalValue||0)-totalValue)>.01;
-    same.price=price;same.totalValue=totalValue;same.shares=g.shares;same.updatedAt=new Date().toISOString();same.auto=true;
+    same.price=price;same.totalValue=totalValue;same.shares=shares;same.updatedAt=new Date().toISOString();same.auto=true;
     return changed;
   }
-  vals.push({id:uid(),partner,isin,date,totalValue,price,shares:g.shares,auto:true,createdAt:new Date().toISOString()});
+  vals.push({id:uid(),partner,isin,date,totalValue,price,shares,auto:true,createdAt:new Date().toISOString()});
   return true;
 }
 async function refreshAutomaticETFPrices(opts={}){
@@ -4304,6 +4344,7 @@ async function refreshAutomaticETFPrices(opts={}){
   if(!force&&now-etfLastAutoAttempt<15*60*1000)return;
   etfLastAutoAttempt=now;etfAutoRefreshInFlight=true;
   if(!silent)setAutoQuoteStatus('Aggiornamento quotazione…',true);
+  const owner=currentLoggedPartner(),user=window.__currentUserId;
   let changed=false,success=0,lastError='';
   try{
     for(const isin of isins){
@@ -4312,18 +4353,25 @@ async function refreshAutomaticETFPrices(opts={}){
         const {data,error}=await sb.functions.invoke(cfg.functionName,{body:{isin}});
         if(error)throw error;
         if(!data?.ok||!(+data.price>0))throw new Error(data?.error||'Quotazione non disponibile');
-        const price=+data.price,asOf=(data.asOf||today()).slice(0,10);
-        if(!state.isinPrices)state.isinPrices={};
-        if(Math.abs((+state.isinPrices[isin]||0)-price)>.000001){state.isinPrices[isin]=price;changed=true}
-        if(!state.etfQuotes)state.etfQuotes={};
-        state.etfQuotes[isin]={isin,ticker:data.ticker||cfg.ticker,price,currency:data.currency||cfg.currency,source:data.source||cfg.exchange,sourceUrl:data.sourceUrl||'',asOf,marketTime:data.marketTime||'',fetchedAt:new Date().toISOString()};
-        ['Marina','Vincenzo'].forEach(p=>{if(upsertAutomaticValuation(p,isin,price,asOf))changed=true});
+        if(window.__currentUserId!==user)return;
+        if(String(data.currency||cfg.currency).toUpperCase()!=='EUR')throw new Error('Quotazione in valuta diversa dall’euro');
+        const price=+data.price,asOf=String(data.asOf||'').slice(0,10);
+        const previous=state.etfQuotes?.[isin];
+        if(asOf>today())throw new Error('Data quotazione non valida');
+        if(!previous?.asOf||asOf>previous.asOf||asOf===previous.asOf&&previous.source!=='Inserimento manuale'){
+          changed ||= previous?.asOf!==asOf||Math.abs((Number(state.isinPrices[isin])||0)-price)>.000001;
+          state.isinPrices[isin]=price;
+          state.etfQuotes??={};
+          state.etfQuotes[isin]={isin,ticker:data.ticker||cfg.ticker,price,currency:'EUR',source:data.source||cfg.exchange,sourceUrl:data.sourceUrl||'',asOf,marketTime:data.marketTime||'',fetchedAt:new Date().toISOString()};
+        }
+        if(asOf&&asOf<=today()&&upsertAutomaticValuation(owner,isin,price,asOf))changed=true;
         success++;
       }catch(err){console.warn('ETF auto quote',isin,err);lastError=err?.message||String(err)}
     }
     if(success){
       renderAll();renderAutoQuoteStatus(currentProfile);
       if(changed)await save();
+      refreshPacAfterChange(owner);
       if(!silent)toast('Quotazione ETF aggiornata');
     }else{
       setAutoQuoteStatus('Automatico non disponibile · usa “Manuale”');
@@ -4348,93 +4396,220 @@ function openInvestmentLive(encodedKey=''){
   refreshInvestmentLiveSheet();
   openSheet('investment-live-sheet');
 }
+function pacSharesOn(g,date){
+  return g.lots.reduce((sum,row)=>row.date&&row.date<=date?sum+(Number(row.shares)||0):sum,0);
+}
 function refreshInvestmentLiveSheet(){
-  const owner=currentInvestmentProfile(),key=document.getElementById('investment-live-key').value,g=groupInvestments(state.investimenti.filter(x=>x.partner===owner)).find(x=>x.key===key);
+  const owner=currentInvestmentProfile(),key=document.getElementById('investment-live-key').value;
+  const g=groupInvestments(state.investimenti.filter(x=>x.partner===owner)).find(x=>x.key===key);
   if(!g)return;
-  document.getElementById('investment-live-shares').value=g.shares.toFixed(4).replace(/\.?0+$/,'');
-  document.getElementById('investment-live-total').value=g.value?Number(g.value).toFixed(2):'';
+  const date=document.getElementById('investment-live-date').value;
+  document.getElementById('investment-live-shares').value=pacSharesOn(g,date).toLocaleString('it-IT',{maximumFractionDigits:6});
+  const total=document.getElementById('investment-live-total');
+  total.value=investmentValuations().find(row=>row.partner===owner&&row.isin===key&&row.date===date)?.totalValue??'';
 }
-function saveInvestmentLiveValue(e){
+async function saveInvestmentLiveValue(e){
   e.preventDefault();
-  const owner=currentInvestmentProfile(),key=document.getElementById('investment-live-key').value,total=+document.getElementById('investment-live-total').value,date=document.getElementById('investment-live-date').value||today();
-  const g=groupInvestments(state.investimenti.filter(x=>x.partner===owner)).find(x=>x.key===key);if(!g||!g.shares||total<0)return;
-  const unitPrice=total/g.shares;
-  if(!state.isinPrices)state.isinPrices={};state.isinPrices[key]=unitPrice;
-  if(!state.etfQuotes)state.etfQuotes={};state.etfQuotes[key]={isin:key,price:unitPrice,currency:'EUR',source:'Inserimento manuale',asOf:date,fetchedAt:new Date().toISOString()};
-  const vals=investmentValuations(),same=vals.find(v=>v.partner===owner&&v.isin===key&&v.date===date);
-  if(same){same.totalValue=total;same.price=unitPrice;same.shares=g.shares;same.updatedAt=new Date().toISOString()}
-  else vals.push({id:uid(),partner:owner,isin:key,date,totalValue:total,price:unitPrice,shares:g.shares,createdAt:new Date().toISOString()});
-  audit('update','Valore investimento '+key,{partner:owner,totalValue:total,price:unitPrice,date});
-  closeSheets();save();setTimeout(()=>{if(isProfileViewActive())renderProfile(owner);if(document.getElementById('panel-investment-detail')?.classList.contains('open'))openInvestmentDetail(encodeURIComponent(key))},80);
+  const owner=currentLoggedPartner(),key=document.getElementById('investment-live-key').value;
+  const total=document.getElementById('investment-live-total').valueAsNumber,date=document.getElementById('investment-live-date').value;
+  const g=groupInvestments(state.investimenti.filter(x=>x.partner===owner)).find(x=>x.key===key);
+  if(!g||!(total>0)||!date||date>today())return toast('Verifica il valore e la data della rilevazione.');
+  const shares=pacSharesOn(g,date);
+  if(!(shares>0))return toast('Nessuna quota registrata per questa data.');
+  const price=total/shares,vals=investmentValuations(),previousPrice=state.isinPrices[key];
+  const previousQuote=state.etfQuotes?.[key],existing=vals.find(row=>row.partner===owner&&row.isin===key&&row.date===date);
+  const old=existing&&{...existing};
+  const item=existing||{id:uid(),partner:owner,isin:key,date};
+  Object.assign(item,{totalValue:total,price,shares,auto:false,updatedAt:new Date().toISOString()});
+  if(!existing)vals.push(item);
+  const useCurrent=date>=(previousQuote?.asOf||'');
+  if(useCurrent){
+    state.isinPrices[key]=price;
+    state.etfQuotes??={};
+    state.etfQuotes[key]={isin:key,price,currency:'EUR',source:'Inserimento manuale',asOf:date};
+  }
+  if(e.submitter)e.submitter.disabled=true;
+  const saved=await save();
+  if(e.submitter)e.submitter.disabled=false;
+  if(saved!==true){
+    if(state.investmentValuations===vals){
+      if(existing)Object.assign(existing,old);else vals.splice(vals.indexOf(item),1);
+      if(useCurrent){
+        if(previousPrice===undefined)delete state.isinPrices[key];else state.isinPrices[key]=previousPrice;
+        if(previousQuote===undefined)delete state.etfQuotes[key];else state.etfQuotes[key]=previousQuote;
+      }
+    }
+    return;
+  }
+  closeSheets();refreshPacAfterChange(owner);
 }
-function investmentHistoryMonths(name){
-  const rows=state.investimenti.filter(x=>x.partner===name&&x.date).sort((a,b)=>a.date.localeCompare(b.date));if(!rows.length)return [];
-  const first=rows[0].date.slice(0,7),now=monthKey(),out=[];let d=new Date(first+'-01T12:00:00'),end=new Date(now+'-01T12:00:00');
-  while(d<=end){out.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);d.setMonth(d.getMonth()+1)}
-  return out;
-}
-function investmentLiveSeries(name,months){
-  const vals=investmentValuations().filter(v=>v.partner===name).sort((a,b)=>a.date.localeCompare(b.date));
-  const currentRows=state.investimenti.filter(x=>x.partner===name),currentTotal=currentRows.reduce((a,x)=>a+(+x.shares||0)*currentPrice(x),0);
-  return months.map((k,i)=>{
-    const monthVals=vals.filter(v=>(v.date||'').slice(0,7)===k);
-    if(monthVals.length)return monthVals[monthVals.length-1].totalValue;
-    if(i===months.length-1&&currentRows.length)return currentTotal;
-    return null;
-  });
-}
-
 function groupInvestments(rows=state.investimenti){
-  const map=new Map();rows.forEach(x=>{const key=(x.isin||x.ticker||'SENZA-ISIN').toUpperCase();if(!map.has(key))map.set(key,{key,isin:x.isin||'',name:x.name||'',lots:[],shares:0,cost:0,value:0});const g=map.get(key),sh=+x.shares||0;g.lots.push(x);g.shares+=sh;g.cost+=sh*(+x.buyPrice||0);g.value+=sh*currentPrice(x)});return [...map.values()].sort((a,b)=>b.value-a.value)
+  const map=new Map();
+  for(const x of rows){
+    const key=String(x.isin||x.ticker||'SENZA-ISIN').trim().toUpperCase();
+    if(!map.has(key))map.set(key,{key,isin:x.isin||'',name:x.name||'',lots:[],shares:0,cost:0,value:0});
+    const g=map.get(key),sh=Number(x.shares)||0;
+    g.lots.push(x);g.shares+=sh;g.cost+=sh*(Number(x.buyPrice)||0);g.value+=sh*currentPrice(x);
+  }
+  return [...map.values()].sort((a,b)=>b.value-a.value);
+}
+function pacQuote(g){
+  const quote=state.etfQuotes?.[g.key];
+  const saved=Number(state.isinPrices?.[g.key]);
+  if(quote&&quote.price>0&&quote.asOf&&quote.asOf<=today()&&quote.currency==='EUR'&&Math.abs(Number(quote.price)-saved)<0.000001)return quote;
+  return null;
+}
+function pacGap(value,cost){
+  const delta=value-cost;
+  return (delta>0?'+':'')+eur(delta)+(cost>0?' · '+new Intl.NumberFormat('it-IT',{style:'percent',maximumFractionDigits:2,signDisplay:'exceptZero'}).format(delta/cost):'');
 }
 function investmentGroupRow(g){
-  const pl=g.value-g.cost,pct=g.cost?pl/g.cost*100:0,avg=g.shares?g.cost/g.shares:0,last=investmentValuations().filter(v=>v.isin===g.key).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
-  return `<button class="holding-group" onclick="openInvestmentDetail('${encodeURIComponent(g.key)}')"><div class="account-icon"><i data-lucide="chart-no-axes-combined"></i></div><div class="holding-main"><b>${escapeHTML(g.name||g.isin||g.key)}</b><small>${g.shares.toFixed(4).replace(/\.?0+$/,'')} quote · PMC ${eur(avg)} · ${g.lots.length} ${g.lots.length===1?'acquisto':'acquisti'}</small>${last?`<small><span class="live-dot"></span>Valore aggiornato ${dateIT(last.date)}</small>`:''}</div><div class="holding-value">${eur(g.value)}<small class="${pl>=0?'positive':'negative'}">${pl>=0?'+':''}${eur(pl)} · ${pl>=0?'+':''}${pct.toFixed(1)}%</small></div><i class="chev" data-lucide="chevron-right"></i></button>`
+  const quote=pacQuote(g);
+  return `<button class="holding-group" data-investment-key="${escapeHTML(g.key)}" onclick="openInvestmentDetail(encodeURIComponent(this.dataset.investmentKey))">
+    <div class="account-icon"><i data-lucide="chart-no-axes-combined"></i></div>
+    <div class="holding-main"><b>${escapeHTML(g.name||g.isin||g.key)}</b><small>${g.lots.length} ${g.lots.length===1?'acquisto':'acquisti'} · ${quote?'Prezzo del '+escapeHTML(quoteDateLabel(quote)):'Quotazione datata assente'}</small></div>
+    <div class="holding-value">${eur(g.value)}<small>${quote?escapeHTML(pacGap(g.value,g.cost)):'Stima'}</small></div>
+    <i class="chev" data-lucide="chevron-right"></i></button>`;
+}
+const pacRanges={profile:'12',detail:'12'};
+const pacMonths=[['6','6 mesi'],['12','12 mesi'],['all','Tutto']];
+let openPacKey='';
+function pacHistory(groups,owner,range){
+  const maxDate=today(),current=monthKey(),byMonth=new Map(),pricesByMonth=new Map(),allLots=[];
+  for(const group of groups){
+    for(const lot of group.lots){
+      if(!lot.date||civilDateAtMonthOffset(lot.date,0)!==lot.date||lot.date>maxDate)continue;
+      allLots.push({key:group.key,date:lot.date,shares:Number(lot.shares)||0});
+      const key=lot.date.slice(0,7);
+      byMonth.set(key,(byMonth.get(key)||0)+(Number(lot.shares)||0)*(Number(lot.buyPrice)||0));
+    }
+  }
+  if(!byMonth.size)return [];
+  const keys=new Set(groups.map(g=>g.key));
+  const stored=investmentValuations().filter(row=>row.partner===owner&&keys.has(row.isin));
+  const latest=groups.flatMap(g=>{const quote=pacQuote(g);return quote?[{isin:g.key,date:quote.asOf,price:quote.price}]:[]});
+  for(const row of [...stored,...latest]){
+    if(!row.date||civilDateAtMonthOffset(row.date,0)!==row.date||row.date>maxDate||!(Number(row.price)>0))continue;
+    const month=row.date.slice(0,7);
+    if(!pricesByMonth.has(month))pricesByMonth.set(month,new Map());
+    const dates=pricesByMonth.get(month);
+    if(!dates.has(row.date))dates.set(row.date,new Map());
+    dates.get(row.date).set(row.isin,Number(row.price));
+  }
+  const months=[],first=[...byMonth.keys()].sort()[0];
+  for(let offset=0;offset<1200;offset++){
+    const month=civilDateAtMonthOffset(first+'-01',offset).slice(0,7);
+    if(month>current)break;
+    months.push(month);
+  }
+  allLots.sort((a,b)=>a.date.localeCompare(b.date));
+  const holdings=new Map(),series=[];
+  let index=0,capital=0;
+  const applyLots=date=>{
+    while(index<allLots.length&&allLots[index].date<=date){
+      const lot=allLots[index++];
+      holdings.set(lot.key,(holdings.get(lot.key)||0)+lot.shares);
+    }
+  };
+  for(const month of months){
+    const invested=byMonth.get(month)||0;capital+=invested;
+    const dates=pricesByMonth.get(month);
+    let value=null,date=null;
+    for(const day of [...(dates?.keys()||[])].sort()){
+      applyLots(day);
+      const quotes=dates.get(day);
+      const positions=[...holdings.entries()].filter(([,shares])=>shares>0);
+      if(positions.length&&positions.every(([key])=>quotes.has(key))){
+        date=day;value=positions.reduce((sum,[key,shares])=>sum+shares*quotes.get(key),0);
+      }
+    }
+    series.push({month,invested,capital,value,date});
+  }
+  return range==='all'?series:series.slice(-Number(range));
+}
+function renderPacHistory(slot,groups,owner){
+  const key=slot==='profile'?'profileInvestmentTrend':'investmentDetail';
+  charts[key]?.destroy();delete charts[key];
+  const host=document.getElementById(slot==='profile'?'profile-pac-history':'investment-detail-history');
+  if(!host)return;
+  const series=pacHistory(groups,owner,pacRanges[slot]);
+  if(!series.length){host.textContent='Gli acquisti con una data compariranno qui.';return;}
+  host.innerHTML=`<section class="pac-history"><div class="pac-history-top"><h3>Andamento del PAC</h3>
+    <label>Periodo <select onchange="changePacRange('${slot}',this.value)">
+      ${pacMonths.map(([id,label])=>`<option value="${id}" ${pacRanges[slot]===id?'selected':''}>${label}</option>`).join('')}
+    </select></label></div>
+    <div class="pac-chart"><canvas role="img" aria-label="Andamento del PAC. I valori sono disponibili nella tabella."></canvas></div>
+    <div class="chart-explainer"><span class="bar"><i></i>Acquisti mensili</span><span class="line"><i></i>Capitale investito</span><span class="pac-market"><i></i>Valore rilevato</span></div>
+    <p class="chart-note">Il valore rilevato usa l’ultima data del mese disponibile con quotazioni e quote detenute quel giorno. Per più ETF compare solo se tutti quelli già detenuti hanno un prezzo nello stesso giorno.</p>
+    <details class="bil-history-data"><summary>Valori per mese</summary><table aria-label="Storico del PAC"><thead><tr><th>Mese</th><th>Acquisti</th><th>Investito</th><th>Valore rilevato</th></tr></thead>
+    <tbody>${series.slice().reverse().map(row=>`<tr><th scope="row">${monthLabel(row.month,true)}</th><td>${eur(row.invested)}</td><td>${eur(row.capital)}</td><td>${row.value==null?'—':eur(row.value)+'<br><small>'+dateIT(row.date)+'</small>'}</td></tr>`).join('')}</tbody></table></details></section>`;
+  if(!window.Chart)return;
+  charts[key]=new Chart(host.querySelector('canvas'),{
+    data:{labels:series.map(row=>monthLabel(row.month,true)),datasets:[
+      {type:'line',label:'Valore rilevato',data:series.map(row=>row.value),borderColor:'#09826b',pointBackgroundColor:'#09826b',pointRadius:4,borderWidth:2,spanGaps:false},
+      {type:'line',label:'Capitale investito',data:series.map(row=>row.capital),borderColor:'#0a84ff',pointRadius:0,borderWidth:2},
+      {type:'bar',label:'Acquisti mensili',data:series.map(row=>row.invested),backgroundColor:'rgba(10,132,255,.25)',borderRadius:5,maxBarThickness:22}
+    ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>c.dataset.label+': '+eur(c.parsed.y)+(c.datasetIndex===0?' · '+dateIT(series[c.dataIndex].date):'')}}},
+      scales:{x:{ticks:{maxTicksLimit:7},grid:{display:false}},y:{beginAtZero:true}}}
+  });
+}
+function changePacRange(slot,range){
+  if(!pacMonths.some(([id])=>id===range))return;
+  const owner=currentLoggedPartner(),groups=groupInvestments(state.investimenti.filter(x=>x.partner===owner));
+  pacRanges[slot]=range;
+  renderPacHistory(slot,slot==='profile'?groups:groups.filter(g=>g.key===openPacKey),owner);
+  document.querySelector(slot==='profile'?'#profile-pac-history select':'#investment-detail-history select')?.focus({preventScroll:true});
+}
+function renderPacProfile(owner){
+  const lots=state.investimenti.filter(x=>x.partner===owner),groups=groupInvestments(lots),valid=lots.filter(x=>x.date&&x.date<=today());
+  const total=key=>groups.reduce((sum,g)=>sum+g[key],0);
+  const month=monthKey(),pastMonths=new Set(lastMonths(7).slice(0,-1));
+  const purchaseTotal=rows=>rows.reduce((sum,row)=>sum+(Number(row.shares)||0)*(Number(row.buyPrice)||0),0);
+  const last=valid.reduce((max,row)=>row.date>max?row.date:max,'');
+  const valued=groups.filter(pacQuote).length;
+  const set=(id,value)=>{const el=document.getElementById('profile-'+id);if(el)el.textContent=value;};
+  set('pac-title',groups.length===1?groups[0].name||groups[0].key:'Portafoglio ETF');
+  set('pac-subtitle',groups.length?`${lots.length} acquisti · ${groups.length} ${groups.length===1?'strumento':'strumenti'}`:'Nessun acquisto registrato');
+  set('invest-current',groups.length?eur(total('value')):'—');
+  set('invest-pl-inline',groups.length&&valued===groups.length?pacGap(total('value'),total('cost')):groups.length?`Quotazioni datate per ${valued} di ${groups.length} ETF`:'');
+  set('invest-cost',eur(total('cost')));
+  set('invest-month',eur(purchaseTotal(valid.filter(row=>row.date.slice(0,7)===month))));
+  set('invest-average',eur(purchaseTotal(valid.filter(row=>pastMonths.has(row.date.slice(0,7))))/6));
+  set('invest-last',last?quoteDateLabel({date:last}):'—');
+  document.getElementById('profile-investment-list').innerHTML=groups.length?groups.map(investmentGroupRow).join(''):'';
+  renderPacHistory('profile',groups,owner);
 }
 function openInvestmentDetail(encoded){
-  const key=decodeURIComponent(encoded),mine=currentLoggedPartner(),g=groupInvestments((state.investimenti||[]).filter(x=>x.partner===mine)).find(x=>x.key===key);if(!g)return;
-  document.getElementById('panel-investment-detail').classList.add('open');document.body.style.overflow='hidden';document.getElementById('investment-detail-title').textContent=g.name||g.isin||key;
-  const avg=g.shares?g.cost/g.shares:0,pl=g.value-g.cost,pct=g.cost?pl/g.cost*100:0,last=investmentValuations().filter(v=>v.isin===key).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+  const key=decodeURIComponent(encoded),mine=currentLoggedPartner();
+  const g=groupInvestments(state.investimenti.filter(x=>x.partner===mine)).find(x=>x.key===key);
+  if(!g)return;
+  openPacKey=key;
+  document.getElementById('panel-investment-detail').classList.add('open');document.body.style.overflow='hidden';
+  document.getElementById('investment-detail-title').textContent=g.name||g.isin||key;
+  const quote=pacQuote(g),price=g.shares?g.value/g.shares:0;
+  const date=quote?escapeHTML(quoteDateLabel(quote)):'';
   document.getElementById('investment-detail-content').innerHTML=`
-    <div class="investment-live-card"><div class="investment-live-head"><div><b>Valore attuale ${eur(g.value)}</b><small>${state.etfQuotes?.[key]?.source?`${escapeHTML(state.etfQuotes[key].source)} · ${quoteDateLabel(state.etfQuotes[key])}`:(last?`Aggiornato ${dateIT(last.date)}`:'Valore corrente calcolato dal prezzo salvato')}</small></div><div style="display:flex;gap:6px"><button class="investment-live-btn" onclick="refreshAutomaticETFPrices({force:true})">Aggiorna ora</button><button class="investment-live-btn" style="background:var(--surface2);color:var(--text);border:1px solid var(--line)" onclick="openInvestmentLive('${encodeURIComponent(key)}')">Manuale</button></div></div><div class="investment-live-meta"><div><span>Prezzo/Quota</span><b>${eur(g.shares?g.value/g.shares:0)}</b></div><div><span>Capitale</span><b>${eur(g.cost)}</b></div><div><span>Rendimento</span><b class="${pl>=0?'positive':'negative'}">${pl>=0?'+':''}${pct.toFixed(2)}%</b></div></div></div>
-    <div class="summary-strip"><div class="kpi"><div class="k-label">Quote</div><div class="k-value">${g.shares.toFixed(4).replace(/\.?0+$/,'')}</div><div class="k-sub">totali</div></div><div class="kpi"><div class="k-label">PMC</div><div class="k-value">${eur(avg)}</div><div class="k-sub">prezzo medio</div></div><div class="kpi"><div class="k-label">P/L</div><div class="k-value ${pl>=0?'positive':'negative'}">${pl>=0?'+':''}${eur(pl)}</div><div class="k-sub">${pct.toFixed(2)}%</div></div></div>
-    <div class="etf-performance-card">
-      <div class="etf-performance-head">
-        <div><b>Crescita del PAC</b><small>Versamenti mensili e capitale cumulato</small></div>
-        <div class="etf-performance-kpis">
-          <div><span>Versato</span><strong>${eur(g.cost)}</strong></div>
-          <div><span>Oggi</span><strong>${eur(g.value)}</strong></div>
-        </div>
-      </div>
-      <div class="etf-chart-wrap"><canvas id="investmentDetailChart"></canvas></div>
-      <div class="etf-legend"><span class="market"><i></i>Capitale cumulato</span><span class="invested"><i></i>Versamento mensile</span></div>
-      <div class="chart-note">Il grafico del PAC non mescola più valori storici mancanti con il prezzo attuale: mostra esattamente quanto hai versato e come è cresciuto il capitale investito.</div>
-    </div>
-    <div class="profile-stat-grid">
-      <div class="profile-stat-card"><span>Valore di mercato</span><strong>${eur(g.value)}</strong><small>${last?`Ultima rilevazione ${dateIT(last.date)}`:'quotazione corrente'}</small></div>
-      <div class="profile-stat-card"><span>Performance attuale</span><strong class="${pl>=0?'positive':'negative'}">${pl>=0?'+':''}${eur(pl)}</strong><small>${pl>=0?'+':''}${pct.toFixed(2)}%</small></div>
-    </div>
-    <div class="section-title"><h2>Operazioni</h2></div><div class="card">${g.lots.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(x=>`<button class="lot-row tap-row" style="width:100%;background:transparent;text-align:left" onclick="openInvestmentEdit('${x.id}')"><div><b>${dateIT(x.date)} · ${escapeHTML(x.isin||key)}</b><small>${+x.shares||0} quote a ${eur(x.buyPrice)}</small></div><div class="right">${eur((+x.shares||0)*(+x.buyPrice||0))}<small>Modifica</small></div></button>`).join('')}</div>`;
-  renderInvestmentDetailChart(g);lucide.createIcons()
+    <div class="investment-live-card"><div class="investment-live-head">
+      <div><b>Valore stimato ${eur(g.value)}</b><small>${quote?escapeHTML(quote.source||'Quotazione')+' · '+date:'Stima dai prezzi salvati. Nessuna quotazione datata utilizzabile.'}</small></div>
+      <div><button class="investment-live-btn" onclick="refreshAutomaticETFPrices({force:true})">Aggiorna</button>
+      <button class="investment-live-btn" onclick="openInvestmentLive(encodeURIComponent(openPacKey))">Manuale</button></div></div>
+      <div class="investment-live-meta"><div><span>Investito</span><b>${eur(g.cost)}</b></div>
+      <div><span>Ultimo prezzo per quota</span><b>${quote?eur(price):'—'}</b></div>
+      <div><span>Variazione sul costo</span><b>${quote?pacGap(g.value,g.cost):'—'}</b></div></div></div>
+    <p class="pac-source-note">Differenza rispetto al costo degli acquisti registrati, al lordo di commissioni e imposte. Dividendi e vendite sono esclusi.</p>
+    <div class="etf-performance-card" id="investment-detail-history"></div>
+    <div class="section-title"><h2>Acquisti</h2><small>${new Intl.NumberFormat('it-IT',{maximumFractionDigits:6}).format(g.shares)} quote · prezzo medio ${eur(g.shares?g.cost/g.shares:0)}</small></div>
+    <div class="card">${g.lots.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(x=>`<button class="lot-row tap-row" style="width:100%;background:transparent;text-align:left" data-lot-id="${escapeHTML(x.id)}" onclick="openInvestmentEdit(this.dataset.lotId)"><div><b>${dateIT(x.date)} · ${escapeHTML(x.isin||key)}</b><small>${Number(x.shares)||0} quote a ${eur(x.buyPrice)}</small></div><div class="right">${eur((Number(x.shares)||0)*(Number(x.buyPrice)||0))}<small>Modifica</small></div></button>`).join('')}</div>`;
+  renderPacHistory('detail',[g],mine);
+  try{lucide.createIcons()}catch(_){}
 }
-
-function renderInvestmentDetailChart(g){
-  const canvas=document.getElementById('investmentDetailChart');if(!canvas||!window.Chart||!g)return;
-  const lots=(g.lots||[]).filter(x=>x.date).slice().sort((a,b)=>a.date.localeCompare(b.date));if(!lots.length)return;
-  const start=new Date(lots[0].date.slice(0,7)+'-01T12:00:00'),now=new Date(),months=[];let d=new Date(start);
-  while(d<=now){months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);d.setMonth(d.getMonth()+1)}
-  const monthly=months.map(k=>lots.filter(x=>(x.date||'').slice(0,7)===k).reduce((a,x)=>a+(+x.shares||0)*(+x.buyPrice||0),0));
-  const cumulative=[];monthly.reduce((sum,v,i)=>(cumulative[i]=sum+v,sum+v),0);
-  charts.investmentDetail?.destroy();
-  charts.investmentDetail=new Chart(canvas,{
-    data:{labels:months.map((k,i)=>i===months.length-1?'Oggi':monthLabel(k,true)),datasets:[
-      {type:'bar',label:'Versamento mensile',data:monthly,backgroundColor:'rgba(142,142,147,.24)',borderColor:'rgba(142,142,147,.42)',borderWidth:1,borderRadius:6,maxBarThickness:20},
-      {type:'line',label:'Capitale cumulato',data:cumulative,borderColor:'#0a84ff',backgroundColor:'rgba(10,132,255,.10)',borderWidth:2.7,pointRadius:0,pointHoverRadius:4,tension:.22,fill:false}
-    ]},
-    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
-      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${eur(c.parsed.y)}`}}},
-      scales:{x:{grid:{display:false},ticks:{maxTicksLimit:7,font:{size:9}}},y:{beginAtZero:true,grid:{color:'rgba(128,128,128,.10)'},ticks:{font:{size:9},callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',maximumFractionDigits:1}).format(v)+' €'}}}}
-  })
+function refreshPacAfterChange(owner){
+  if(isProfileViewActive())renderProfile(owner);
+  if(openPacKey&&document.getElementById('panel-investment-detail')?.classList.contains('open')){
+    if(state.investimenti.some(row=>row.partner===owner&&String(row.isin||row.ticker||'SENZA-ISIN').trim().toUpperCase()===openPacKey))openInvestmentDetail(encodeURIComponent(openPacKey));
+    else closeInvestmentDetail();
+  }
 }
 function closeInvestmentDetail(){document.getElementById('panel-investment-detail').classList.remove('open');document.body.style.overflow=''}
 function openInvestmentAdd(){
@@ -4443,24 +4618,24 @@ function openInvestmentAdd(){
   document.getElementById('investment-shares').value='';
   document.getElementById('investment-buy-price').value='';
   document.getElementById('investment-date').value=today();
-  document.getElementById('investment-partner').value=currentProfile||currentLoggedPartner()||'Marina';
-  document.getElementById('overlay').classList.add('open');
-  document.getElementById('investment-add-sheet').classList.add('open');
+  lockPartnerSelect('investment-partner');
+  openSheet('investment-add-sheet');
 }
-function saveInvestmentPurchase(e){
+async function saveInvestmentPurchase(e){
   e.preventDefault();
   const isin=document.getElementById('investment-isin').value.trim().toUpperCase();
-  const shares=+document.getElementById('investment-shares').value;
-  const buyPrice=+document.getElementById('investment-buy-price').value;
-  const date=document.getElementById('investment-date').value||today();
-  const partner=document.getElementById('investment-partner').value;
-  if(!isin||!shares||!buyPrice)return;
-  state.investimenti.push({id:uid(),partner,isin,shares,buyPrice,date});
-  if(state.isinPrices?.[isin]===undefined)state.isinPrices[isin]=buyPrice;
-  currentProfile=partner;
-  closeSheets();
-  save();
-  setTimeout(()=>{if(isProfileViewActive())renderProfile(partner)},50);
+  const shares=document.getElementById('investment-shares').valueAsNumber;
+  const buyPrice=document.getElementById('investment-buy-price').valueAsNumber;
+  const date=document.getElementById('investment-date').value;
+  const partner=currentLoggedPartner();
+  if(!partner||!isin||!(shares>0)||!(buyPrice>0)||!date||date>today())return toast('Verifica ISIN, quote, prezzo e data.');
+  const row={id:uid(),partner,isin,shares,buyPrice,date};
+  state.investimenti.push(row);
+  if(e.submitter)e.submitter.disabled=true;
+  const saved=await save();
+  if(e.submitter)e.submitter.disabled=false;
+  if(saved!==true){state.investimenti=state.investimenti.filter(item=>item!==row);return;}
+  closeSheets();refreshPacAfterChange(partner);
 }
 function deleteInvestmentPurchase(id){
   if(!confirm('Eliminare questo acquisto?'))return;
@@ -4728,38 +4903,7 @@ function renderProfile(name){
   if(ac&&window.Chart){charts.profileAssets?.destroy();charts.profileAssets=new Chart(ac,{type:'doughnut',data:{labels:assetRows.map(x=>x[0]),datasets:[{data:assetRows.map(x=>x[1]),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'72%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,font:{size:10}}}}}})}
 
   renderAutoQuoteStatus(name);
-  const invRows=state.investimenti.filter(x=>x.partner===name),invCost=invRows.reduce((a,x)=>a+(+x.shares||0)*(+x.buyPrice||0),0),invCurrent=invRows.reduce((a,x)=>a+(+x.shares||0)*currentPrice(x),0),invPL=invCurrent-invCost,invPct=invCost?invPL/invCost*100:0,invShares=invRows.reduce((a,x)=>a+(+x.shares||0),0),pmc=invShares?invCost/invShares:0;
-  document.getElementById('profile-invest-current')?.replaceChildren(document.createTextNode(eur(invCurrent)));
-  document.getElementById('profile-invest-cost')?.replaceChildren(document.createTextNode(eur(invCost)));
-  document.getElementById('profile-invest-shares')?.replaceChildren(document.createTextNode(invShares.toFixed(4).replace(/\.?0+$/,'')));
-  document.getElementById('profile-invest-pmc')?.replaceChildren(document.createTextNode(eur(pmc)));
-  const plEl=document.getElementById('profile-invest-pl'),pctEl=document.getElementById('profile-invest-pl-pct'),inlineEl=document.getElementById('profile-invest-pl-inline');
-  if(plEl)plEl.textContent=(invPL>=0?'+':'')+eur(invPL);
-  if(pctEl){pctEl.textContent=(invPct>=0?'+':'')+invPct.toFixed(2)+'%';pctEl.style.color=invPL>=0?'var(--green)':'var(--red)'}
-  if(inlineEl){inlineEl.textContent=`${invPL>=0?'+':''}${eur(invPL)} · ${invPct>=0?'+':''}${invPct.toFixed(1)}%`;inlineEl.style.color=invPL>=0?'var(--green)':'var(--red)'};
-
-  const groups=groupInvestments(invRows);
-  document.getElementById('profile-investment-list').innerHTML=groups.length?groups.map(g=>investmentGroupRow(g)).join(''):'<div class="empty">Nessun investimento.</div>';
-  const pacTitle=document.getElementById('profile-pac-title'),pacSubtitle=document.getElementById('profile-pac-subtitle');
-  if(groups.length===1){
-    if(pacTitle)pacTitle.textContent=groups[0].name||groups[0].isin||'ETF';
-    if(pacSubtitle)pacSubtitle.textContent=`${groups[0].lots.length} versamenti · ${groups[0].isin||''}`;
-  }else{
-    if(pacTitle)pacTitle.textContent='Portafoglio ETF';
-    if(pacSubtitle)pacSubtitle.textContent=groups.length?`${groups.length} strumenti`:'Nessun investimento';
-  }
-
-  const it=document.getElementById('profileInvestmentTrendChart');
-  if(it&&window.Chart){
-    const invMonths=investmentHistoryMonths(name);
-    const monthly=invMonths.map(k=>invRows.filter(x=>(x.date||'').slice(0,7)===k).reduce((a,x)=>a+(+x.shares||0)*(+x.buyPrice||0),0));
-    const cumulative=[];monthly.reduce((sum,v,i)=>(cumulative[i]=sum+v,sum+v),0);
-    charts.profileInvestmentTrend?.destroy();
-    charts.profileInvestmentTrend=new Chart(it,{data:{labels:invMonths.map((x,i)=>i===invMonths.length-1?'Oggi':monthLabel(x,true)),datasets:[
-      {type:'bar',label:'Versamenti',data:monthly,backgroundColor:'rgba(10,132,255,.28)',borderColor:'rgba(10,132,255,.45)',borderWidth:1,borderRadius:6,maxBarThickness:20},
-      {type:'line',label:'Capitale cumulato',data:cumulative,borderColor:'#0a84ff',backgroundColor:'rgba(10,132,255,.08)',fill:false,tension:.22,borderWidth:2.5,pointRadius:0,pointHoverRadius:4}
-    ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${eur(c.parsed.y)}`}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:7,font:{size:9}}},y:{beginAtZero:true,grid:{color:'rgba(128,128,128,.09)'},ticks:{font:{size:9},callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',maximumFractionDigits:1}).format(v)+' €'}}}}})
-  }
+  renderPacProfile(name);
 
   const depRows=state.contiDeposito.filter(x=>x.partner===name),depTotal=depRows.reduce((a,x)=>a+(+x.amount||0),0);
   document.getElementById('profile-deposit-total').textContent=eur(depTotal);document.getElementById('profile-deposit-count').textContent=depRows.length;document.getElementById('profile-deposit-share').textContent=(assets.total?depTotal/assets.total*100:0).toFixed(1)+'%';document.getElementById('profile-deposit-list').innerHTML=depRows.length?depRows.map(depositRow).join(''):'<div class="empty">Nessun conto deposito.</div>';
@@ -4857,7 +5001,7 @@ function monthlySeriesFromSnapshots(owner,n=12){
     (rows||[]).filter(row=>row.owner===owner&&row.date&&row.value!=null&&Number.isFinite(Number(row.value)))
       .sort((a,b)=>a.date.localeCompare(b.date))
       .forEach(row=>byMonth.set(row.date.slice(0,7),{
-        value:Number(row.value),date:row.date,quoteDate:row.quoteDate,estimated
+        value:Number(row.value),date:row.date,quoteDate:row.quoteDate,components:row.components,estimated
       }));
   };
   collect(state.reconstructedPortfolioSnapshots,true);
@@ -4886,6 +5030,31 @@ function wealthComparisonPair(rows,fromMonth,toMonth,changed){
     }
   }
   return [from,to];
+}
+const wealthComponentRows={
+  personal:[['liquidity','Liquidità',1],['deposits','Depositi',1],['investments','Investimenti',1],
+    ['accountDebt','Debiti su conti',-1],['installmentDebt','Debiti rateali',-1]],
+  common:[['accounts','Conti comuni',1],['goals','Fondi conteggiati',1],['liabilities','Passività comuni',-1]]
+};
+function comparableWealthComponents(row,fields,common){
+  const values=row.components||(common?row:null);
+  if(!values||fields.some(([key])=>values[key]==null||!Number.isFinite(Number(values[key]))))return null;
+  const sum=fields.reduce((total,[key,,sign])=>total+Number(values[key])*sign,0);
+  return Math.abs(sum-row.value)<.025?values:null;
+}
+function wealthChangeDetails(from,to,common){
+  const fields=wealthComponentRows[common?'common':'personal'];
+  const start=comparableWealthComponents(from,fields,common),end=comparableWealthComponents(to,fields,common);
+  if(!start||!end)return '<p class="bil-subtle">Il dettaglio per componente sarà disponibile quando entrambe le chiusure avranno dati compatibili.</p>';
+  const items=fields.map(([key,label,sign])=>{
+    const change=Math.round((Number(end[key])-Number(start[key]))*sign*100)/100;
+    return `<div><dt>${label}</dt><dd>${change>0?'+':''}${eur(change)}</dd></div>`;
+  }).join('');
+  const dates=[end.oldestQuote,end.latestQuote].filter((date,i,list)=>date&&list.indexOf(date)===i);
+  const source=dates.length?'Quotazioni usate alla chiusura · '+dates.map(date=>quoteDateLabel({date})).join(' – '):'';
+  const fallback=Number(end.withoutDatedQuotes)>0?`${end.withoutDatedQuotes} ETF senza prezzo datato`:'';
+  const note=[source,fallback].filter(Boolean).join(' · ');
+  return `<div class="wealth-change-details"><h3>Che cosa è cambiato</h3><dl class="wealth-comparison-breakdown">${items}</dl>${note?`<p class="bil-subtle">${escapeHTML(note)}</p>`:''}</div>`;
 }
 function renderWealthComparison(changed){
   const scope=document.getElementById('wealth-compare-scope');
@@ -4928,12 +5097,7 @@ function renderWealthComparison(changed){
     <div class="wealth-comparison-delta">
       <span>${from.estimated||to.estimated?'Variazione stimata':'Variazione'}</span><strong>${signedCurrency(delta)}</strong><small>${percent}</small>
     </div>`;
-  if(common){
-    host.insertAdjacentHTML('beforeend',`<dl class="wealth-comparison-breakdown">
-      ${[['goals','Fondi e obiettivi'],['accounts','Conti comuni'],['liabilities','Passività comuni']]
-        .map(([key,label])=>`<div><dt>${label}</dt><dd>${signedCurrency(Number(to[key])-Number(from[key]))}</dd></div>`).join('')}
-    </dl>`);
-  }
+  host.insertAdjacentHTML('beforeend',wealthChangeDetails(from,to,common));
 }
 let balanceHistoryRequest=0;
 async function loadBalanceHistory(cursor){

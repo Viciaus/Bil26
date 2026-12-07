@@ -265,3 +265,21 @@ html[data-theme="dark"] .dock {background:#121824!important;border-color:#333e51
 .bil-history-data :is(th,td) {padding:6px 4px;text-align:left;border-bottom:1px solid var(--bil-hairline)}
 .bil-history-data :is(th,td):nth-child(2) {text-align:right}
 .bil-monthly-link {margin-top:12px}
+
+.pac-history-top {display:flex;justify-content:space-between;align-items:center;gap:12px}
+.pac-history-top h3 {margin:0;font-size:1rem}
+.pac-history-top label {display:flex;align-items:center;gap:6px;color:var(--bil-muted);font-size:.77rem}
+.pac-history-top select {min-height:36px;border:1px solid var(--bil-line);border-radius:8px;background:var(--bil-surface);color:var(--bil-text)}
+.pac-history .pac-chart {position:relative;height:188px;margin:6px 0 0}
+.pac-history .chart-explainer .pac-market i {background:#09826b}
+.pac-history .chart-explainer {flex-wrap:wrap}
+.pac-history .chart-note {overflow-wrap:anywhere}
+#profile-wealth .pac-kpis span {font-size:10px!important;white-space:normal!important}
+#profile-wealth .pac-kpis b {font-size:13px!important}
+.pac-source-note {color:var(--bil-muted);font-size:.8rem;margin-block:0 12px}
+.pac-history .bil-history-data :is(th,td) {font-size:.73rem}
+.pac-history .bil-history-data :is(th,td):not(:first-child) {text-align:right}
+html.bil-mask-overview :is(#investment-buy-price, #investment-edit-buy, #investment-edit-current, #investment-live-total) {visibility:hidden}
+.wealth-change-details {margin-top:16px}
+.wealth-change-details h3 {margin:0;font-size:1rem}
+.wealth-change-details p {margin-top:10px}
