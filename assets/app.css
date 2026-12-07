@@ -4196,6 +4196,15 @@ html[data-theme="dark"] .v169-privacy-eye[aria-pressed="true"]{background:rgba(2
 .wealth-comparison-breakdown{margin:10px 0 0}
 .wealth-comparison-breakdown>div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--bil-line)}
 .wealth-comparison-breakdown dd{margin:0;text-align:right;font-weight:650}
+.balance-history{margin-top:12px;padding:14px;border:1px solid var(--bil-line);border-radius:18px}
+.balance-history summary{cursor:pointer;font-size:14px;font-weight:700}
+.balance-history label{display:block;margin:12px 0 4px;color:var(--bil-muted);font-size:11px}
+.balance-history select{width:100%;min-height:37px;padding:4px 8px;border:1px solid var(--bil-line);border-radius:9px;background:var(--bil-surface);color:inherit}
+.balance-history ol{list-style:none;padding:0;margin:6px 0}
+.balance-history li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--bil-line);font-size:12px}
+.balance-history li>div:last-child{text-align:right}
+.balance-history small,.balance-history time,.balance-history p{display:block;color:var(--bil-muted);font-size:10px;line-height:1.45}
+.balance-history p:empty,.balance-history button[hidden]{display:none}
 #view-analytics .chartbox-lg{height:205px}
 #view-analytics .wealth-capacity-grid{gap:8px}
 #view-analytics .wealth-capacity-grid .metric{padding:13px;border-radius:16px}

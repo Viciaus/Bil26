@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.8';
+const APP_VERSION='21.8.9';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -856,76 +856,6 @@ function renderAudit(){const el=document.getElementById('audit-list');if(!el)ret
 function exportJSON(){const blob=new Blob([JSON.stringify({format:'BIL-v5',exportedAt:new Date().toISOString(),state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`bilancio-backup-${today()}.json`;a.click();URL.revokeObjectURL(a.href);audit('export','Backup JSON');save()}
 async function importJSONFile(e){const f=e.target.files?.[0];if(!f)return;try{const o=JSON.parse(await f.text()),incoming=o.state||o;if(!incoming||typeof incoming!=='object')throw new Error('Formato non valido');const ok=await askConfirm('Importa backup','Il backup sostituirà i dati attuali. Prima verrà conservata una copia nel cestino interno.');if(!ok)return;state.deletedItems.push({id:uid(),deletedAt:new Date().toISOString(),src:'full-state-backup',item:clone(state)});state=normalizeState(incoming);audit('import','Backup JSON');await save();toast('Backup importato')}catch(err){toast('Backup non valido');console.error(err)}finally{e.target.value=''}}
 
-
-const BUDGET_2026_HOUSE_IMPORT=[
-  ['2026-01','Telefono',36.89],['2026-01','Riscaldamento',59],['2026-01','Luce',73.05],['2026-01','Gas',28.77],
-  ['2026-02','Telefono',31.89],['2026-02','Riscaldamento',59],['2026-02','Gas',42.13],['2026-02','Garage',145],
-  ['2026-03','Telefono',31.89],['2026-03','Riscaldamento',59],['2026-03','Luce',107.20],['2026-03','Gas',39.09],['2026-03','Garage',105],
-  ['2026-04','Telefono',31.89],['2026-04','Gas',32.59],['2026-04','Garage',105],
-  ['2026-05','Telefono',31.89],['2026-05','Luce',100.03],['2026-05','Garage',105],['2026-05','TARI',67.50],
-  ['2026-06','Telefono',31.89],['2026-06','Gas',29.98],['2026-06','Garage',105],
-  ['2026-07','Telefono',31.89],['2026-07','Luce',121.30],['2026-07','Gas',35.79],['2026-07','Garage',105],
-  ['2026-08','Telefono',31.89],['2026-08','Gas',26.48],['2026-08','Garage',105],
-  ['2026-09','Telefono',31.89],['2026-09','Luce',134.35],['2026-09','Gas',22.98],['2026-09','Garage',105]
-];
-function mergeBudget2026HouseExpenses(){
-  let added=0,skipped=0;
-  for(const [month,rawCat,amount] of BUDGET_2026_HOUSE_IMPORT){
-    if(!Number.isFinite(+amount)||+amount<=0)continue;
-    const cat=normalizeHouseCategory(rawCat);
-    // One expense per category/month in the source table. If BIL already has that
-    // category in that month, keep the existing BIL record and do not duplicate it.
-    const exists=canonicalHouseExpenseRefs().some(x=>(x.month||x.date||'').slice(0,7)===month&&normalizeHouseCategory(x.cat)===cat);
-    if(exists){skipped++;continue}
-    storeExpense({id:uid(),partner:'',paidBy:'',amount:+amount,date:month+'-01',month,cat,desc:'Import Budget 2026',scope:'shared',domain:'house',settlementStatus:'settled',splitMode:'50',splitMarina:+amount/2,splitVincenzo:+amount/2,importSource:'Budget.xlsx',importBatch:'Budget2026Casa'},'speseCasa');
-    added++;
-  }
-  if(added)audit('import','Budget 2026 · Spese Casa',{added,skipped,source:'Budget.xlsx'});
-  return {added,skipped};
-}
-
-const PAC_VINCENZO_IMPORT=[
-  ['2025-01-01',1,104.10000000,104.10],
-  ['2025-02-01',1,108.69000000,108.69],
-  ['2025-03-01',2,98.27500000,196.55],
-  ['2025-04-01',4,91.39250000,365.57],
-  ['2025-05-01',3,95.31333333,285.94],
-  ['2025-06-01',4,98.45500000,393.82],
-  ['2025-07-01',3,100.03666667,300.11],
-  ['2025-08-01',3,103.01333333,309.04],
-  ['2025-09-01',3,104.29000000,312.87],
-  ['2025-10-01',3,107.82333333,323.47],
-  ['2025-11-01',3,112.10000000,336.30],
-  ['2025-12-01',3,110.92000000,332.76],
-  ['2026-01-01',3,112.70000000,338.10],
-  ['2026-02-01',3,113.11666667,339.35],
-  ['2026-03-01',3,113.89000000,341.67],
-  ['2026-04-01',3,110.22000000,330.66],
-  ['2026-05-01',3,118.29000000,354.87],
-  ['2026-06-01',3,123.76000000,371.28],
-  ['2026-07-01',6,125.40500000,752.43],
-  ['2026-08-01',3,125.83333333,377.50]
-];
-const PAC_VINCENZO_ISIN='IE00B4L5Y983';
-function mergeVincenzoPAC2025_2026(){
-  let added=0,skipped=0;
-  for(const [date,shares,buyPrice,totalCost] of PAC_VINCENZO_IMPORT){
-    if(!date||!Number.isFinite(+shares)||+shares<=0||!Number.isFinite(+buyPrice)||+buyPrice<=0)continue;
-    const exists=(state.investimenti||[]).some(x=>
-      x.partner==='Vincenzo'&&String(x.isin||'').toUpperCase()===PAC_VINCENZO_ISIN&&
-      (x.date||'').slice(0,10)===date&&Math.abs((+x.shares||0)-(+shares))<1e-8&&
-      Math.abs((+x.buyPrice||0)-(+buyPrice))<0.01
-    );
-    if(exists){skipped++;continue}
-    state.investimenti.push({id:uid(),partner:'Vincenzo',isin:PAC_VINCENZO_ISIN,shares:+shares,buyPrice:+buyPrice,date,
-      name:'iShares Core MSCI World UCITS ETF',ticker:'IWDA',desc:'PAC',importSource:'Budget.xlsx',importBatch:'PAC2025_2026',totalCost:+totalCost});
-    added++;
-  }
-  // The workbook portfolio reports 146.96 as the current unit price. Preserve a newer/manual BIL price if already present.
-  if(state.isinPrices[PAC_VINCENZO_ISIN]===undefined)state.isinPrices[PAC_VINCENZO_ISIN]=146.96;
-  if(added)audit('import','PAC Vincenzo 2025–2026',{added,skipped,source:'Budget.xlsx',isin:PAC_VINCENZO_ISIN});
-  return {added,skipped};
-}
 
 let commonSnapshotHouseholdId=null,commonSnapshotBackendReady=false;
 let automationHouseholdId=null,automationBackendReady=false;
@@ -1810,7 +1740,19 @@ async function login(e){e.preventDefault();let b=document.getElementById('login-
   if(error){console.error('Supabase login error:', error);document.getElementById('authmsg').textContent=error.message||'Impossibile accedere.';return} window.__currentUserId=data?.user?.id||null;
   document.getElementById('auth').classList.remove('open');try{await load()}catch(err){document.getElementById('authmsg').textContent='BIL '+APP_VERSION+' · '+(err?.message||String(err));document.getElementById('auth').classList.add('open')}
 }
-async function logout(){closeSheets();if(realtime)await sb.removeChannel(realtime);await sb.auth.signOut();financeRowId=null;state=normalizeState(null);invalidateBILDataCache();document.getElementById('auth').classList.add('open')}
+async function logout(){
+  closeSheets();
+  if(realtime)await sb.removeChannel(realtime);
+  await sb.auth.signOut();
+  window.__currentUserId=null;
+  financeRowId=null;
+  state=normalizeState(null);
+  invalidateBILDataCache();
+  const history=document.getElementById('balance-history');
+  if(history)history.open=false;
+  loadBalanceHistory();
+  document.getElementById('auth').classList.add('open');
+}
 async function boot(){
   try{lucide.createIcons()}catch(err){console.warn('Lucide non disponibile',err)}
   const addDate=document.getElementById('add-date');if(addDate)addDate.value=today();
@@ -4644,6 +4586,58 @@ function renderWealthComparison(changed){
     </dl>`);
   }
 }
+let balanceHistoryRequest=0;
+async function loadBalanceHistory(cursor){
+  const card=document.getElementById('balance-history');
+  if(!card)return;
+  const scope=document.getElementById('balance-history-scope').value;
+  const list=document.getElementById('balance-history-entries');
+  const status=document.getElementById('balance-history-status');
+  const more=document.getElementById('balance-history-more');
+  const user=window.__currentUserId;
+  const request=++balanceHistoryRequest;
+  more.hidden=true;
+  if(!cursor)list.replaceChildren();
+  if(!card.open||!user){
+    status.textContent='';
+    return;
+  }
+  status.textContent='Caricamento dello storico…';
+  const stillCurrent=()=>request===balanceHistoryRequest&&card.open&&window.__currentUserId===user;
+  try{
+    const {data:household,error:householdError}=await sb.rpc('bil_v59_my_household');
+    if(!stillCurrent())return;
+    if(householdError||!household)throw householdError||new Error('Gruppo familiare non disponibile');
+    let query=sb.from('bil_balance_history').select('id,source,item_name,recorded_at,previous_balance,balance,event')
+      .eq('household_id',household).order('id',{ascending:false}).limit(26);
+    query=scope==='common'?query.is('owner_id',null):query.eq('owner_id',user);
+    if(cursor)query=query.lt('id',cursor);
+    const {data,error}=await query;
+    if(!stillCurrent())return;
+    if(error)throw error;
+    const rows=data||[];
+    const labels={baseline:'Saldo iniziale dello storico',opened:'Nuova voce',balance:'Saldo modificato',closed:'Voce rimossa'};
+    const date=new Intl.DateTimeFormat('it-IT',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/Rome'});
+    list.insertAdjacentHTML('beforeend',rows.slice(0,25).map(row=>{
+      const current=row.balance==null?'':eur(row.balance);
+      const previous=row.previous_balance==null?'':eur(row.previous_balance);
+      const values=row.event==='balance'?previous+' → '+current:current||previous;
+      const kind=row.source==='deposit'?'Conto deposito':'Conto o liquidità';
+      return `<li><div><strong>${escapeHTML(row.item_name)}</strong><small>${kind} · ${labels[row.event]}</small></div>
+        <div><b>${values}</b><time datetime="${escapeHTML(row.recorded_at)}">${date.format(new Date(row.recorded_at))}</time></div></li>`;
+    }).join(''));
+    status.textContent=list.childElementCount?'':'Non ci sono ancora saldi registrati.';
+    if(rows.length>25){
+      more.dataset.cursor=String(rows[24].id);
+      more.hidden=false;
+    }
+  }catch(err){
+    if(!stillCurrent())return;
+    console.warn('Storico saldi non disponibile',err);
+    status.textContent='Storico momentaneamente non disponibile. Riprova tra poco.';
+    if(cursor)more.hidden=false;
+  }
+}
 function coupleGoalRows(){
   return ['casa','viaggi',...(state.customPockets||[]).map((_,i)=>`custom:${i}`)]
     .map(key=>{
@@ -4821,6 +4815,7 @@ function renderAnalytics(){
   const estimateNote=document.getElementById('analysis-history-estimate-note');
   if(estimateNote)estimateNote.hidden=!estimated;
   renderWealthComparison();
+  if(document.getElementById('balance-history')?.open)loadBalanceHistory();
   if(title)title.textContent=`Patrimonio di ${name}`;
   const c=document.getElementById('wealthAnalysisChart');
   if(c&&window.Chart){

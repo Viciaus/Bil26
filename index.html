@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.8" name="app-version"/>
+<meta content="21.8.9" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,12 +17,12 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.8" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.9" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.8" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.9" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -332,6 +332,17 @@
   </div>
   <div id="wealth-compare-result" aria-live="polite"></div>
 </section>
+<details class="analysis-card balance-history" id="balance-history" ontoggle="loadBalanceHistory()">
+  <summary>Storico dei saldi</summary>
+  <label for="balance-history-scope">Patrimonio</label>
+  <select id="balance-history-scope" onchange="loadBalanceHistory()">
+    <option value="personal">Personale</option>
+    <option value="common">Comune</option>
+  </select>
+  <p id="balance-history-status" role="status"></p>
+  <ol id="balance-history-entries"></ol>
+  <button class="secondary" type="button" id="balance-history-more" onclick="loadBalanceHistory(this.dataset.cursor)" hidden>Mostra precedenti</button>
+</details>
 <div class="section-title"><h2>Capacità di accumulo</h2></div>
 <div class="wealth-capacity-grid">
 <div class="card metric"><div class="label">Risparmio reale medio</div><div class="value" id="analysis-personal-saving">€ 0</div><div class="sub">ultimi 6 mesi completi</div></div>
@@ -966,7 +977,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.8</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.9</em></div>
 </div></section>
 
 </div></div>
@@ -991,6 +1002,6 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.8"></script>
+<script src="js/app.js?v=21.8.9"></script>
 </body>
 </html>
