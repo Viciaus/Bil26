@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.10';
+const APP_VERSION='21.8.11';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -679,9 +679,7 @@ async function settleNetDebt(){
   const affected=n.items.filter(d=>d.debtor===n.debtor&&d.creditor===n.creditor);
   for(const d of affected){
     const item=clone(d.x); item.settlementStatus='settled'; item.updatedAt=new Date().toISOString();
-    EXPENSE_SOURCES.forEach(src=>state[src]=(state[src]||[]).filter(v=>String(v?.id)!==String(item.id)));
-    const savedItem=storeExpense(item,'transactions').item;
-    try{if(savedItem.domain==='house')await saveHouseExpenseDedicated(savedItem);await saveExpenseOverride(savedItem);await persistDurableTransaction({id:savedItem.id,kind:'expense',item:clone(savedItem)});}catch(err){console.error('Settlement persistence',err);toast('Saldo non confermato da Supabase: '+(err?.message||'errore'));setSync('Errore');return;}
+    if(!await commitExpenseChange(String(item.id),canonicalizeExpense(d.src,item)))return;
   }
   state.settlements.push({id:uid(),date:today(),from:n.debtor,to:n.creditor,amount:n.amount,auditOnly:true});
   audit('settlement',`${n.debtor} → ${n.creditor}`,{amount:n.amount,expenses:affected.map(d=>d.x.id)});
@@ -853,8 +851,92 @@ function renderDataHealth(){
 }
 
 function renderAudit(){const el=document.getElementById('audit-list');if(!el)return;el.innerHTML=(state.auditLog||[]).slice(0,20).map(x=>`<div class="audit-row"><b>${escapeHTML(x.user)} · ${escapeHTML(x.label)}</b><small>${new Date(x.date).toLocaleString('it-IT')} · ${escapeHTML(x.action)}</small></div>`).join('')||'<div class="empty">Nessuna attività registrata.</div>'}
-function exportJSON(){const blob=new Blob([JSON.stringify({format:'BIL-v5',exportedAt:new Date().toISOString(),state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`bilancio-backup-${today()}.json`;a.click();URL.revokeObjectURL(a.href);audit('export','Backup JSON');save()}
-async function importJSONFile(e){const f=e.target.files?.[0];if(!f)return;try{const o=JSON.parse(await f.text()),incoming=o.state||o;if(!incoming||typeof incoming!=='object')throw new Error('Formato non valido');const ok=await askConfirm('Importa backup','Il backup sostituirà i dati attuali. Prima verrà conservata una copia nel cestino interno.');if(!ok)return;state.deletedItems.push({id:uid(),deletedAt:new Date().toISOString(),src:'full-state-backup',item:clone(state)});state=normalizeState(incoming);audit('import','Backup JSON');await save();toast('Backup importato')}catch(err){toast('Backup non valido');console.error(err)}finally{e.target.value=''}}
+function downloadBilBackup(data,name){
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function backupHistoryRows(table,columns,household){
+  const rows=[];
+  for(let offset=0;;offset+=500){
+    const {data,error}=await sb.from(table).select(columns).eq('household_id',household).order('id').range(offset,offset+499);
+    if(error)throw error;
+    const page=data||[];
+    rows.push(...page);
+    if(page.length<500)return rows;
+  }
+}
+async function exportJSON(){
+  const user=window.__currentUserId;
+  if(!user)return;
+  const backup={format:'BIL-v6',exportedAt:new Date().toISOString(),state:clone(state)};
+  try{
+    const {data:household,error}=await sb.rpc('bil_v59_my_household');
+    if(error||!household)throw error||new Error('Gruppo familiare non disponibile');
+    const [balances,transfers]=await Promise.all([
+      backupHistoryRows('bil_balance_history','source,item_id,item_name,recorded_at,previous_balance,balance,event',household),
+      backupHistoryRows('bil_account_transfers','source_kind,source_id,source_name,target_kind,target_id,target_name,amount,recorded_at,shared',household)
+    ]);
+    if(window.__currentUserId!==user)return;
+    backup.history={balances,transfers};
+    downloadBilBackup(backup,`bilancio-backup-${today()}.json`);
+  }catch(err){
+    console.warn('Backup BIL non disponibile',err);
+    if(window.__currentUserId===user)toast('Backup non scaricato. Riprova tra poco.');
+  }
+}
+let backupRestoreRunning=false;
+async function importJSONFile(e){
+  const input=e.target,file=input.files?.[0],user=window.__currentUserId;
+  if(!file||!user||backupRestoreRunning){input.value='';return;}
+  backupRestoreRunning=true;
+  try{
+    let incoming;
+    try{
+      const backup=JSON.parse(await file.text());
+      incoming=backup?.state||backup;
+      const required=['stipendi','spese','spesePersonali','speseCasa','sharedExpenses','accounts','investimenti',
+        'contiDeposito','fondoCasa','fondoViaggi','customPockets','settlements'];
+      if(!incoming||!required.every(key=>Array.isArray(incoming[key])))throw new Error('Formato non valido');
+    }catch(err){console.warn('Formato backup BIL',err);toast('Backup BIL incompleto o non valido');return;}
+    if(window.__currentUserId!==user)return;
+    const ok=await askConfirm('Ripristina dati del bilancio',
+      'Il backup sostituirà i dati del bilancio, comprese le voci comuni. BIL conserverà una copia di recupero. Lo storico dei saldi e dei trasferimenti è consultabile nel file esportato.');
+    if(!ok||window.__currentUserId!==user)return;
+    if(readTxOutbox().some(entry=>!entry.userId||entry.userId===user)){
+      await replayTxOutbox();
+      if(window.__currentUserId!==user)return;
+      if(readTxOutbox().some(entry=>!entry.userId||entry.userId===user)){
+        toast('Ci sono movimenti in attesa di sincronizzazione. Riprova il ripristino dopo il salvataggio.');
+        return;
+      }
+    }
+    const recovery={format:'BIL-v6',exportedAt:new Date().toISOString(),state:clone(state)};
+    const {data,error}=await sb.rpc('bil_restore_base_backup',{
+      p_expected_version:remoteVersion,p_data:normalizeState(incoming),p_recovery:recovery
+    });
+    if(window.__currentUserId!==user)return;
+    if(error)throw error;
+    if(data?.conflict){await load();toast('Dati aggiornati da un altro accesso. Seleziona di nuovo il backup.');return;}
+    if(!data?.restorePoint)throw new Error('Ripristino non confermato');
+    remoteVersion=Number(data.version);
+    try{await load();renderAll();toast('Backup ripristinato');}
+    catch(err){console.warn('Ricarica dopo il ripristino',err);toast('Backup ripristinato. Ricarica BIL per vedere i dati.');}
+  }catch(err){console.warn('Ripristino backup BIL',err);toast('Ripristino non confermato. Controlla la connessione e riprova.');}
+  finally{backupRestoreRunning=false;input.value='';}
+}
+async function downloadLastRestorePoint(){
+  const user=window.__currentUserId;
+  if(!user)return;
+  try{
+    const {data,error}=await sb.from('bil_restore_points').select('data').eq('owner_id',user)
+      .order('created_at',{ascending:false}).limit(1).maybeSingle();
+    if(window.__currentUserId!==user)return;
+    if(error)throw error;
+    if(!data?.data){toast('Non ci sono ancora copie di recupero');return;}
+    downloadBilBackup(data.data,`bilancio-copia-recupero-${today()}.json`);
+  }catch(err){console.warn('Copia di recupero BIL',err);toast('Copia di recupero non disponibile');}
+}
 
 
 let commonSnapshotHouseholdId=null,commonSnapshotBackendReady=false;
@@ -906,17 +988,6 @@ function findExpenseById(src,id){
     || (state[src]||[]).find(x=>String(x.id)===sid)
     || canonicalExpenseRecords().find(r=>String(r.x?.id)===sid)?.x
     || null;
-}
-async function saveExpenseOverride(item){
-  if(!item?.id)return true;
-  const hid=await getHouseExpenseHouseholdId();
-  const payload={...clone(item),id:String(item.id),updatedAt:new Date().toISOString(),_bilOverride:true};
-  const {error}=await sb.from('bil_v59_shared_items').upsert(
-    {household_id:hid,bucket:'expense-overrides',id:String(item.id),payload},
-    {onConflict:'household_id,bucket,id'}
-  );
-  if(error)throw error;
-  return true;
 }
 async function loadExpenseOverrides(){
   try{
@@ -984,15 +1055,6 @@ async function saveHouseExpenseDedicated(item){
     const e=new Error('Tabella Casa: '+(primaryError?.message||primaryError||'errore')+' · archivio compatibilità: '+(legacyError?.message||legacyError||'errore'));
     e.primary=primaryError;e.legacy=legacyError;throw e;
   }
-}
-async function deleteHouseExpenseDedicated(id){
-  if(!id)return true;
-  const hid=await getHouseExpenseHouseholdId();
-  let ok=false,errs=[];
-  try{const {error}=await sb.from('bil_v59_house_expenses').delete().eq('household_id',hid).eq('id',String(id));if(error)throw error;ok=true}catch(e){errs.push(e);console.warn('Casa dedicated delete',e)}
-  try{const {error}=await sb.from('bil_v59_shared_items').delete().eq('household_id',hid).eq('bucket','house-expenses').eq('id',String(id));if(error)throw error;ok=true}catch(e){errs.push(e);console.warn('Casa legacy delete',e)}
-  if(!ok)throw new Error(errs.map(e=>e?.message||String(e)).join(' · ')||'Eliminazione Casa non riuscita');
-  return true;
 }
 async function loadSharedGarage(legacyVehicles=[],legacyEntries=[]){
   garageVehicles=[];garageEntries=[];
@@ -1236,6 +1298,45 @@ async function save(){
     setSync('Errore');
     return false;
   }
+}
+let expenseChangeRunning=false;
+async function commitExpenseChange(id,item){
+  if(expenseChangeRunning||storageMode!=='v59'||!window.__currentUserId)return false;
+  const user=window.__currentUserId;
+  const next={...state};
+  for(const src of EXPENSE_SOURCES)next[src]=(state[src]||[]).filter(row=>String(row?.id)!==id);
+  if(item){
+    next.transactions.push(item);
+    next[compatibilityExpenseSource(item)].push(item);
+  }
+  expenseChangeRunning=true;
+  setSync('Salvataggio…');
+  try{
+    const {data,error}=await sb.rpc('bil_save_expense_change',{
+      p_expected_version:remoteVersion,p_data:next,p_expense_id:id,p_payload:item
+    });
+    if(window.__currentUserId!==user)return false;
+    if(error)throw error;
+    if(data?.conflict){
+      await load();
+      toast('Dati aggiornati da un altro accesso. Riapri la spesa per riprovare.');
+      return false;
+    }
+    if(!data?.version)throw new Error('Modifica non confermata');
+    for(const src of EXPENSE_SOURCES)state[src]=next[src];
+    remoteVersion=Number(data.version);
+    clearTxOutbox(id);
+    invalidateBILDataCache();
+    setSync('Protetto · RLS');
+    await captureCommonSnapshotBackend();
+    return true;
+  }catch(err){
+    if(window.__currentUserId!==user)return false;
+    console.warn('Conferma modifica della spesa',err);
+    toast('Operazione non confermata. Riprova.');
+    setSync('Errore');
+    return false;
+  }finally{expenseChangeRunning=false}
 }
 // ===== BIL 21.2 · Durable transaction persistence =====
 const BIL_TX_OUTBOX_KEY='bil.tx-outbox.v1';
@@ -2090,9 +2191,7 @@ function syncAutoExpenseToGarage(expense){
   if(cat){
     expense.autoCategory=cat==='Auto'?(expense.autoCategory||'Altro'):cat;
     if(only&&!expense.vehicleId){expense.vehicleId=only.id;expense.autoLinkedVehicle=true;}
-    // PRIVATE ledger rows remain owner-only in Supabase. Auto is shared, so mirror only
-    // the Auto-specific information needed by the household Garage, never the full ledger.
-    if(only && sourceId && !expense.garageEntryId){
+    if(only && sourceId && expense.scope!=='personal' && !expense.garageEntryId){
       const mirror={
         id:existing?.id||uid(),vehicleId:only.id,kind:'expense',
         name:expense.desc||expense.merchant||expense.autoCategory||'Auto',
@@ -2103,7 +2202,7 @@ function syncAutoExpenseToGarage(expense){
         privacyMirror:true,updatedAt:new Date().toISOString()
       };
       if(existing)Object.assign(existing,mirror);else garageEntries.push(mirror);
-    }
+    }else if(existing&&expense.scope==='personal')garageEntries=garageEntries.filter(g=>g.id!==existing.id);
   }else{
     if(expense.autoLinkedVehicle){delete expense.vehicleId;delete expense.autoLinkedVehicle;delete expense.autoCategory;}
     if(existing)garageEntries=garageEntries.filter(g=>g.id!==existing.id);
@@ -3283,8 +3382,8 @@ function toggleEditSplit(){document.getElementById('edit-custom-split').style.di
 async function saveExpenseEdit(e){
   e.preventDefault();
   const originalSrc=document.getElementById('edit-expense-src').value,id=document.getElementById('edit-expense-id').value;
-  let x=findExpenseById(originalSrc,id);if(!x){toast('Spesa non trovata nel registro');return;}
-  const old=clone(x);
+  const old=findExpenseById(originalSrc,id);if(!old){toast('Spesa non trovata nel registro');return;}
+  let x=clone(old);
   x.amount=+document.getElementById('edit-expense-amount').value||0;
   x.cat=expenseDomain(originalSrc,x)==='house'?normalizeHouseCategory(document.getElementById('edit-expense-cat').value.trim()):document.getElementById('edit-expense-cat').value.trim();
   x.desc=document.getElementById('edit-expense-desc').value.trim();x.partner=document.getElementById('edit-expense-payer').value;x.paidBy=x.partner;x.date=document.getElementById('edit-expense-date').value;
@@ -3294,20 +3393,12 @@ async function saveExpenseEdit(e){
   x.splitMarina=split.splitMarina;x.splitVincenzo=split.splitVincenzo;
   const existingDomain=expenseDomain(originalSrc,x),requestedScope=existingDomain==='house'?'shared':(document.getElementById('edit-expense-scope')?.value||'shared');
   x.scope=requestedScope;x.domain=existingDomain;
-  // Remove stale copies first, then recreate the canonical + compatibility pair.
-  EXPENSE_SOURCES.forEach(src=>state[src]=(state[src]||[]).filter(v=>String(v.id)!==String(id)));
-  x=storeExpense(x,'transactions').item;document.getElementById('edit-expense-src').value='transactions';
+  if(requestedScope==='personal')x.partner=x.paidBy=currentLoggedPartner();
+  if(!Number.isFinite(x.amount)||x.amount<=0||!x.date){toast('Controlla importo e data');return}
+  x=canonicalizeExpense(originalSrc,x);
+  if(!await commitExpenseChange(id,x))return;
   syncAutoExpenseToGarage(x);audit('update',x.cat||x.desc||'Spesa',{before:old.amount,after:x.amount,shared:isSharedSplit(x),autoCategory:x.autoCategory||null});
-  const durable={id:x.id,kind:'expense',item:clone(x)};
-  if(x.domain==='house'){
-    try{await saveHouseExpenseDedicated(x)}catch(err){console.error('Casa dedicated edit',err);toast('Modifica Casa non salvata su Supabase: '+(err?.message||'errore'));setSync('Errore');return}
-  }
-  // Persist the full edited record independently of the legacy RPC schema.
-  // This is authoritative on the next launch and fixes old/orphan records too.
-  try{await saveExpenseOverride(x)}catch(err){console.error('Expense override edit',err);toast('Modifica non confermata da Supabase: '+(err?.message||'errore'));setSync('Errore');return}
-  const saved=await persistDurableTransaction(durable);
-  if(!saved){toast('Modifica salvata sul dispositivo · sincronizzazione in attesa');setSync('Da sincronizzare');return}
-  await Promise.allSettled([saveAutomationPrefs(),saveSharedGarage()]);
+  if(isAutoExpense(x))await saveSharedGarage();
   closeSheets();renderHome();if(currentVehicleId&&document.getElementById('panel-vehicle-detail')?.classList.contains('open'))openVehicleDetail(currentVehicleId);if(currentMonthKey)openMonthDetail(currentMonthKey);toast('Modifica salvata');
 }
 function openMonthDetail(k){
@@ -5297,12 +5388,10 @@ async function deleteEditedExpense(){
   const x=(state[src]||[]).find(v=>String(v.id)===String(id))||canonicalExpenseRecords().find(r=>String(r.x?.id)===String(id))?.x;
   if(!x)return;
   if(!await askConfirm('Elimina spesa',`Eliminare ${eur(x.amount)} · ${x.cat||x.desc||'spesa'}?`))return;
-  if(expenseDomain(src,x)==='house'){
-    try{await deleteHouseExpenseDedicated(id)}catch(err){console.error('Casa dedicated delete',err);toast('Spesa Casa non eliminata da Supabase: '+(err?.message||'errore'));setSync('Errore');return}
-  }
+  if(!await commitExpenseChange(id,null))return;
+  garageEntries=garageEntries.filter(entry=>entry.sourceExpenseId!==id);
   softDelete(src,x,x.cat||'Spesa');
-  EXPENSE_SOURCES.forEach(k=>state[k]=(state[k]||[]).filter(v=>String(v.id)!==String(id)));
-  closeSheets();await save();if(currentMonthKey)openMonthDetail(currentMonthKey);renderAll();
+  closeSheets();if(currentMonthKey)openMonthDetail(currentMonthKey);renderAll();toast('Spesa eliminata');
 }
 
 function exportCSV(){
