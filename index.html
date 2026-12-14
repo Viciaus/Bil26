@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.16" name="app-version"/>
+<meta content="21.8.17" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,14 +17,15 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.16" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.17" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.16" rel="stylesheet"/>
-<link href="assets/panoramica.css?v=21.8.16" rel="stylesheet"/>
-<link href="assets/traguardi.css?v=21.8.16" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.17" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.17" rel="stylesheet"/>
+<link href="assets/traguardi.css?v=21.8.17" rel="stylesheet"/>
+<link href="assets/dashboard.css?v=21.8.17" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -80,6 +81,7 @@
     </div>
     <button class="bil-text-link bil-monthly-link" type="button" onclick="openMonthlyReport()">Report mensile <i data-lucide="chevron-right"></i></button>
   </section>
+  <section class="bd-card" id="bd-home" aria-label="Dashboard mensile"></section>
   <section class="bil-surface" aria-labelledby="bil-upcoming-title">
     <div class="bil-section-head"><h2 id="bil-upcoming-title">Prossimi 30 giorni</h2><button class="bil-text-link" type="button" onclick="openAgendaPanel()">Agenda <i data-lucide="chevron-right"></i></button></div>
     <dl class="bil-upcoming-totals" id="bil-upcoming-totals" hidden>
@@ -359,14 +361,16 @@
 <div class="privacy-pill"><i data-lucide="lock-keyhole"></i><span>solo il tuo profilo</span></div>
 </div>
 <div class="section-title"><h2>Composizione personale</h2></div>
-<div class="card analysis-composition v174-analysis-composition" id="analysis-personal-composition"></div>
+<div class="card analysis-composition v174-analysis-composition" id="analysis-personal-composition" hidden style="display:none"></div>
+<section class="bd-card" id="bd-wealth" aria-label="Attività e passività"></section>
 <div class="section-title"><h2>Andamento personale</h2></div>
 <div class="analysis-card wealth-history-card">
 <div class="wealth-history-head">
 <div><b id="analysis-history-title">Patrimonio personale</b><small id="analysis-history-quality">Verifico lo storico…</small></div>
-<label class="bil-modern-only bil-range-control" hidden>Periodo <select id="bil-wealth-range" onchange="renderAnalytics()"><option value="6">6 mesi</option><option value="12" selected>12 mesi</option></select></label>
+<label class="bil-modern-only bil-range-control" hidden>Periodo <select id="bil-wealth-range" onchange="renderAnalytics()"><option value="6">6 mesi</option><option value="12" selected>12 mesi</option><option value="24">24 mesi</option></select></label>
 </div>
 <div class="chartbox-lg"><canvas id="wealthAnalysisChart"></canvas></div>
+<div id="bd-wealth-explorer"></div>
 <details class="bil-history-data"><summary>Valori per mese</summary><table id="analysis-history-table" aria-label="Storico del patrimonio personale"><thead><tr><th>Mese</th><th>Patrimonio</th><th>Origine</th></tr></thead><tbody></tbody></table></details>
 <div class="bil-modern-only bil-chart-legend" hidden><span><i class="bil-legend-dot"></i> Snapshot</span><span><i class="bil-legend-triangle"></i> Stima dai dati BIL</span></div>
 <small id="analysis-history-estimate-note" hidden>Triangoli arancioni: stime dai dati BIL. Per i depositi senza uno storico completo si usa l’ultimo saldo registrato come riferimento.</small>
@@ -601,7 +605,8 @@
 <div class="segment-pane" id="profile-wealth">
 <div class="section-title section-tight v174-section-title"><h2>Composizione</h2><small>patrimonio personale</small></div>
 <div class="analysis-card v174-assets-chart"><div class="chartbox-sm"><canvas id="profileAssetsChart"></canvas></div></div>
-<div class="card list spaced-block" id="profile-assets-list"></div>
+<div class="card list spaced-block" id="profile-assets-list" hidden style="display:none"></div>
+<section class="bd-card" id="bd-profile-wealth" aria-label="Composizione del patrimonio"></section>
 <div class="section-title v174-invest-head"><div><small>Mercati</small><h2>PAC &amp; investimenti</h2></div><div class="inline-actions"><button onclick="refreshAutomaticETFPrices({force:true})">Aggiorna</button><button onclick="openInvestmentAdd()">Nuovo acquisto</button></div></div>
 <div class="quote-auto-bar">
 <div class="quote-auto-copy">
@@ -623,6 +628,7 @@
 </div>
 <div id="profile-pac-history"></div>
 </section>
+<section class="bd-card" id="bd-portfolio" aria-label="Analisi del portafoglio"></section>
 <div class="card spaced-block" id="profile-investment-list"></div>
 <div class="section-title"><h2>Conti deposito</h2><button onclick="openDepositAdd()">Aggiungi</button></div><p class="quiet" style="margin:-4px 4px 9px">Gli aumenti inseriti manualmente vengono conteggiati nel Risparmio mese.</p>
 <div class="portfolio-summary">
@@ -1093,7 +1099,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.16</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.17</em></div>
 </div></section>
 
 </div></div>
@@ -1118,7 +1124,8 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.16"></script>
-<script src="js/traguardi.js?v=21.8.16"></script>
+<script src="js/app.js?v=21.8.17"></script>
+<script src="js/traguardi.js?v=21.8.17"></script>
+<script src="js/dashboard.js?v=21.8.17"></script>
 </body>
 </html>

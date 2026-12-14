@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.16';
+const APP_VERSION='21.8.17';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -5067,7 +5067,7 @@ function renderWealthComparison(changed){
   const rows=common
     ? (state.commonSnapshots||[]).filter(row=>row.month<monthKey()).map(row=>({...row,value:Number(row.value)}))
       .sort((a,b)=>a.month.localeCompare(b.month))
-    : monthlySeriesFromSnapshots(owner,12).filter(row=>row.value!=null);
+    : monthlySeriesFromSnapshots(owner,24).filter(row=>row.value!=null);
   const [from,to]=wealthComparisonPair(rows,fromSelect.value,toSelect.value,changed);
   const options=rows.map(({month})=>`<option value="${escapeHTML(month)}">${monthLabel(month)}</option>`).join('');
   fromSelect.innerHTML=toSelect.innerHTML=options;
@@ -5347,7 +5347,7 @@ function renderAnalytics(){
     ['Passività personali',liabilities,'credit-card',true]
   ].map(([l,v,i,neg])=>`<div class="composition-row"><div><i data-lucide="${i}"></i><span>${l}</span></div><b class="${neg&&v>0?'negative':''}">${neg&&v>0?'-':''}${eur(v)}</b></div>`).join('');
 
-  const range=document.documentElement.dataset.bilLayout!=='classic'&&document.getElementById('bil-wealth-range')?.value==='6'?6:12;
+  const range=document.documentElement.dataset.bilLayout==='classic'?12:([6,12,24].includes(Number(document.getElementById('bil-wealth-range')?.value))?Number(document.getElementById('bil-wealth-range').value):12);
   const series=monthlySeriesFromSnapshots(name,range),months=series.map(x=>x.month);
   renderWealthSeriesTable('analysis-history-table',series);
   const captured=series.filter(x=>x.value!=null&&!x.estimated).length;
