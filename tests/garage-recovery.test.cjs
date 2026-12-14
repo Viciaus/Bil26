@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const core=fs.readFileSync('js/app.js','utf8');
+const section=(a,b)=>core.slice(core.indexOf(a),core.indexOf(b,core.indexOf(a)+a.length));
+let remote={id:'garage-v132',payload:{id:'garage-v132',vehicles:[{id:'car',name:'Demo'}],entries:[{id:'existing',vehicleId:'car',amount:10,kind:'expense'}],updatedAt:'2026-01-01'}};
+let writes=0,failedRead=false;
+const clone=value=>JSON.parse(JSON.stringify(value));
+const db={from(){let mode='read',body;const q={select(){return q},eq(){return q},is(){return q},update(x){mode='write';body=x;return q},insert(x){mode='write';body=x;return q},async maybeSingle(){if(mode==='read')return failedRead?{error:new Error('offline')}:{data:clone(remote)};writes++;remote={id:'garage-v132',payload:clone(body.payload)};return {data:clone(remote)}}};return q}};
+const c=vm.createContext({window:{__currentUserId:'test-owner'},automationHouseholdId:'test-household',garageVehicles:[],garageEntries:[],garageSync:{ready:false},sb:db,clone,toast(){},console:{warn(){}},canonicalExpenseRecords:()=>[],carLedgerRows:()=>[]});
+vm.runInContext(section('async function loadSharedGarage(', 'async function loadAutomationPrefs(')+section('function v108Category(', 'function v108Stats(')+section('function carEntryTotal(', 'function syncAutoExpenseToGarage('),c);
+(async()=>{
+await assert.rejects(vm.runInContext('saveSharedGarage()',c));assert.equal(writes,0);
+await vm.runInContext('loadSharedGarage()',c);
+assert.equal(c.garageVehicles.length,1);assert.equal(c.garageSync.ready,true);
+c.garageVehicles=[];await assert.rejects(vm.runInContext('saveSharedGarage()',c));assert.equal(writes,0);
+await vm.runInContext('loadSharedGarage()',c);remote.payload.entries.push({id:'new-remote',vehicleId:'car',kind:'expense',amount:50});
+await assert.rejects(vm.runInContext('saveSharedGarage()',c));assert.equal(writes,0);assert.equal(c.garageEntries.length,2);
+c.garageEntries.push({id:'local',vehicleId:'car',kind:'expense',amount:20});
+await vm.runInContext('saveSharedGarage()',c);assert.equal(writes,1);assert.equal(remote.payload.entries.length,3);
+failedRead=true;await vm.runInContext('loadSharedGarage()',c);assert.equal(c.garageSync.ready,false);await assert.rejects(vm.runInContext('saveSharedGarage()',c));assert.equal(writes,1);
+c.garageEntries=[{id:'mirror',vehicleId:'car',date:'2026-01-01',kind:'expense',amount:25,sourceExpenseId:'expense',sourceInboxId:'inbox'},{id:'recovered',vehicleId:'car',date:'2026-01-01',kind:'expense',amount:15,sourceInboxId:'other-inbox'}];
+c.carLedgerRows=()=>[{id:'expense',amount:25,date:'2026-01-01'},{id:'other',inboxId:'other-inbox',amount:15,date:'2026-01-01'},{id:'independent',amount:5,date:'2026-01-01'}];
+assert.equal(vm.runInContext("carEntryTotal('car',2026)",c),45);
+console.log('OK: caricamento fallito, scrittura vuota, conflitto remoto e deduplicazione delle spese Auto.');
+})().catch(e=>{console.error(e);process.exitCode=1});

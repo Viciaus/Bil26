@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.17';
+const APP_VERSION='21.8.18';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -51,6 +51,7 @@ var inboxViewFilter='all';
 var manualRecurring=[];
 var garageVehicles=[];
 var garageEntries=[];
+var garageSync={ready:false};
 var currentVehicleId=null;
 
 
@@ -1063,37 +1064,63 @@ async function saveHouseExpenseDedicated(item){
   }
 }
 async function loadSharedGarage(legacyVehicles=[],legacyEntries=[]){
-  garageVehicles=[];garageEntries=[];
-  if(!automationHouseholdId)return;
+  const household=automationHouseholdId,owner=window.__currentUserId;
+  const sync={ready:false,household,owner,exists:false,baseline:null,updatedAt:null,hadVehicles:false};
+  garageSync=sync;
+  if(!household||!owner)return;
   try{
     const {data,error}=await sb.from('bil_v59_shared_items').select('id,payload')
-      .eq('household_id',automationHouseholdId).eq('bucket','garage').eq('id','garage-v132').maybeSingle();
+      .eq('household_id',household).eq('bucket','garage').eq('id','garage-v132').maybeSingle();
     if(error)throw error;
+    if(garageSync!==sync||owner!==window.__currentUserId||household!==automationHouseholdId)return;
     const p=data?.payload||{};
+    if(data&&(!Array.isArray(p.vehicles)||!Array.isArray(p.entries)))throw new Error('Archivio Auto non valido');
+    sync.exists=!!data;sync.baseline=data?JSON.stringify(p):null;sync.updatedAt=p.updatedAt??null;
     garageVehicles=Array.isArray(p.vehicles)?p.vehicles:[];
     garageEntries=Array.isArray(p.entries)?p.entries:[];
-    // Data-preserving migration: first user with legacy Garage initializes the household Garage once.
-    if(!data && (legacyVehicles.length||legacyEntries.length)){
+    sync.hadVehicles=garageVehicles.length>0;sync.ready=true;
+    if(!data&&(legacyVehicles.length||legacyEntries.length)){
       garageVehicles=legacyVehicles;garageEntries=legacyEntries;
       await saveSharedGarage();
     }
   }catch(err){
+    if(garageSync!==sync)return;
+    sync.ready=false;
     console.warn('Garage condiviso non disponibile',err);
-    // Never expose another profile: fallback can only be this user's legacy private copy.
     garageVehicles=legacyVehicles;garageEntries=legacyEntries;
   }
 }
-async function saveSharedGarage(){
-  if(!automationHouseholdId)return;
-  const payload={id:'garage-v132',vehicles:garageVehicles||[],entries:garageEntries||[],updatedAt:new Date().toISOString()};
-  const {error}=await sb.from('bil_v59_shared_items').upsert(
-    {household_id:automationHouseholdId,bucket:'garage',id:'garage-v132',payload},
-    {onConflict:'household_id,bucket,id'}
-  );
+async function saveSharedGarage({allowEmpty=false}={}){
+  const sync=garageSync,household=automationHouseholdId,owner=window.__currentUserId;
+  const fail=message=>{toast(message);throw new Error(message)};
+  if(!sync.ready||sync.household!==household||sync.owner!==owner||!household||!owner)
+    return fail('Garage non ancora sincronizzato. Riapri l’app prima di modificare.');
+  if(sync.hadVehicles&&!garageVehicles.length&&!allowEmpty)
+    return fail('Salvataggio Auto vuoto bloccato per proteggere le spese.');
+  // A failed or outdated read must never overwrite a restored/shared Garage.
+  const {data:remote,error:readError}=await sb.from('bil_v59_shared_items').select('id,payload')
+    .eq('household_id',household).eq('bucket','garage').eq('id','garage-v132').maybeSingle();
+  if(readError)throw readError;
+  if(garageSync!==sync||owner!==window.__currentUserId||household!==automationHouseholdId)return fail('Accesso modificato. Riapri l’app.');
+  if(!!remote!==sync.exists||(remote&&JSON.stringify(remote.payload)!==sync.baseline)){
+    await loadSharedGarage();
+    return fail('Garage aggiornato da un altro dispositivo. Riprova con i dati aggiornati.');
+  }
+  const payload={id:'garage-v132',vehicles:clone(garageVehicles||[]),entries:clone(garageEntries||[]),updatedAt:new Date().toISOString()};
+  let query;
+  if(sync.exists){
+    query=sb.from('bil_v59_shared_items').update({payload}).eq('household_id',household).eq('bucket','garage').eq('id','garage-v132');
+    query=sync.updatedAt==null?query.is('payload->>updatedAt',null):query.eq('payload->>updatedAt',sync.updatedAt);
+  }else{
+    query=sb.from('bil_v59_shared_items').insert({household_id:household,bucket:'garage',id:'garage-v132',payload});
+  }
+  const {data,error}=await query.select('id,payload').maybeSingle();
   if(error)throw error;
+  if(!data){await loadSharedGarage();return fail('Garage aggiornato da un altro dispositivo. Riprova.');}
+  if(garageSync===sync){sync.exists=true;sync.baseline=JSON.stringify(data.payload);sync.updatedAt=data.payload.updatedAt;sync.hadVehicles=garageVehicles.length>0;}
 }
 async function loadAutomationPrefs(){
-  state.confirmedRecurring=[];state.monthClosures=[];state.depositSavings=[];manualRecurring=[];garageVehicles=[];garageEntries=[];
+  state.confirmedRecurring=[];state.monthClosures=[];state.depositSavings=[];manualRecurring=[];garageSync={ready:false};garageVehicles=[];garageEntries=[];
   try{
     const uid=window.__currentUserId;if(!uid)throw new Error('Utente non disponibile');
     const {data:hid,error:e1}=await sb.rpc('bil_v59_my_household');if(e1)throw e1;
@@ -1908,6 +1935,7 @@ async function logout(){
   if(realtime)await sb.removeChannel(realtime);
   await sb.auth.signOut();
   window.__currentUserId=null;
+  garageSync={ready:false};garageVehicles=[];garageEntries=[];
   financeRowId=null;
   state=normalizeState(null);
   invalidateBILDataCache();
@@ -2242,12 +2270,10 @@ function autoCategoryForExpense(x){
 function isAutoExpense(x){return !!autoCategoryForExpense(x)}
 function carLedgerRows(id,year=new Date().getFullYear()){
   const onlyVehicle=(garageVehicles||[]).length===1;
-  return canonicalExpenseRecords().map(r=>({...r.x,__src:r.src})).filter(x=>String(x.date||'').startsWith(String(year))&&isAutoExpense(x)&&(x.vehicleId===id||(!x.vehicleId&&onlyVehicle)));
+  return canonicalExpenseRecords().map(r=>({...r.x,__src:r.src})).filter(x=>String(x.date||'').startsWith(String(year))&&(isAutoExpense(x)||x.domain==='auto'||x.vehicleId===id)&&(x.vehicleId===id||(!x.vehicleId&&onlyVehicle)));
 }
 function carEntryTotal(id,year=new Date().getFullYear()){
-  const ledger=carLedgerRows(id,year),linked=new Set(ledger.map(x=>String(x.garageEntryId||'')).filter(Boolean));
-  const orphan=(garageEntries||[]).filter(x=>x.vehicleId===id&&(x.kind==='expense'||x.kind==='maintenance')&&String(x.date||'').startsWith(String(year))&&!linked.has(String(x.id))).reduce((s,x)=>s+(+x.amount||0),0);
-  return ledger.reduce((s,x)=>s+(+x.amount||0),0)+orphan;
+  return v108Rows(id,year).filter(x=>x.kind==='expense'||x.kind==='maintenance').reduce((sum,row)=>sum+(+row.amount||0),0);
 }
 function syncAutoExpenseToGarage(expense){
   if(!expense)return;
@@ -2279,7 +2305,7 @@ function renderGarage(){const h=document.getElementById('v105-garage-list');if(!
 }
 function editVehicle(id=''){const v=(garageVehicles||[]).find(x=>x.id===id);document.getElementById('v105-vehicle-id').value=v?.id||'';document.getElementById('v105-vehicle-name').value=v?.name||'';document.getElementById('v105-vehicle-plate').value=v?.plate||'';document.getElementById('v105-vehicle-year').value=v?.year||'';document.getElementById('v105-vehicle-fuel').value=v?.fuel||'Benzina';document.getElementById('v105-vehicle-km').value=v?.km||'';document.getElementById('v105-vehicle-delete').style.display=v?'block':'none';document.getElementById('v105-vehicle-title').textContent=v?'Modifica auto':'Nuova auto';openV105Panel('vehicle-edit')}
 async function saveVehicle(e){e.preventDefault();const id=document.getElementById('v105-vehicle-id').value||uid(),v={id,name:document.getElementById('v105-vehicle-name').value.trim(),plate:document.getElementById('v105-vehicle-plate').value.trim().toUpperCase(),year:+document.getElementById('v105-vehicle-year').value||null,fuel:document.getElementById('v105-vehicle-fuel').value,km:+document.getElementById('v105-vehicle-km').value||0,updatedAt:new Date().toISOString()};const i=garageVehicles.findIndex(x=>x.id===id);if(i>=0)garageVehicles[i]=v;else garageVehicles.push(v);await saveAutomationPrefs();await saveSharedGarage();renderHome();openGarage();toast('Auto salvata')}
-async function deleteVehicle(){const id=document.getElementById('v105-vehicle-id').value;if(!id)return;if(!await askConfirm('Elimina auto','Eliminare l’auto e le voci Garage collegate? Le normali spese del bilancio non vengono eliminate.'))return;garageVehicles=garageVehicles.filter(x=>x.id!==id);garageEntries=garageEntries.filter(x=>x.vehicleId!==id);await saveAutomationPrefs();await saveSharedGarage();renderHome();openGarage()}
+async function deleteVehicle(){const id=document.getElementById('v105-vehicle-id').value;if(!id)return;if(!await askConfirm('Elimina auto','Eliminare l’auto e le voci Garage collegate? Le normali spese del bilancio non vengono eliminate.'))return;garageVehicles=garageVehicles.filter(x=>x.id!==id);garageEntries=garageEntries.filter(x=>x.vehicleId!==id);await saveAutomationPrefs();await saveSharedGarage({allowEmpty:true});renderHome();openGarage()}
 /* BIL 20.4: retired superseded openVehicleDetail implementation. */
 function editCurrentVehicle(){if(currentVehicleId)editVehicle(currentVehicleId)}
 function openCarEntry(kind){if(!currentVehicleId)return;document.getElementById('v105-car-entry-vehicle').value=currentVehicleId;document.getElementById('v105-car-entry-kind').value=kind;document.getElementById('v105-car-entry-title').textContent=kind==='expense'?'Nuova spesa':kind==='maintenance'?'Manutenzione':'Nuova scadenza';document.getElementById('v105-car-entry-name').value='';document.getElementById('v105-car-entry-amount').value='';document.getElementById('v105-car-entry-date').value=today();document.getElementById('v105-car-entry-km').value='';document.getElementById('v105-car-entry-liters').value='';document.getElementById('v105-car-liters-field').style.display=kind==='expense'?'block':'none';openV105Panel('car-entry')}
@@ -6060,9 +6086,10 @@ function v108Category(x){
 function v108Icon(cat){return cat==='Benzina'?'fuel':cat==='Manutenzione'?'wrench':cat==='Assicurazione'?'shield-check':cat==='Bollo'?'file-text':cat==='Pedaggi'?'milestone':cat==='Parcheggio'?'square-parking':'receipt-text'}
 function v108Rows(id,year){
  const base=(garageEntries||[]).filter(x=>x.vehicleId===id&&(!year||String(x.date||'').startsWith(String(year))));
- const linkedLedgerIds=new Set(base.map(x=>String(x.ledgerExpenseId||'')).filter(Boolean));
+ const linkedLedgerIds=new Set(base.flatMap(x=>[x.ledgerExpenseId,x.sourceExpenseId]).filter(Boolean).map(String));
+ const linkedInboxIds=new Set(base.map(x=>x.sourceInboxId).filter(Boolean).map(String));
  const linkedGarageIds=new Set(base.map(x=>String(x.id||'')));
- const led=carLedgerRows(id,year).filter(x=>!linkedLedgerIds.has(String(x.id))&&!linkedGarageIds.has(String(x.garageEntryId||''))).map(x=>({id:'ledger-'+x.id,ledgerId:x.id,vehicleId:id,kind:'expense',name:x.desc||x.cat||'Auto',category:v108Category(x),amount:+x.amount||0,date:x.date,fromLedger:true,km:0,liters:0,notes:''}));
+ const led=carLedgerRows(id,year).filter(x=>!linkedLedgerIds.has(String(x.id))&&!linkedGarageIds.has(String(x.garageEntryId||''))&&!linkedInboxIds.has(String(x.inboxId||''))).map(x=>({id:'ledger-'+x.id,ledgerId:x.id,vehicleId:id,kind:'expense',name:x.desc||x.cat||'Auto',category:v108Category(x),amount:+x.amount||0,date:x.date,fromLedger:true,km:0,liters:0,notes:''}));
  return [...base.map(x=>({...x,category:v108Category(x)})),...led].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
 function v108Stats(id,year=new Date().getFullYear()){
@@ -6118,6 +6145,7 @@ async function deleteCarEntry(){
     if(!data?.deleted)throw new Error('Cancellazione non confermata');
     if(expenseId){applyExpenseChangeState(next,data.version);clearTxOutbox(expenseId);}
     garageEntries=garageEntries.filter(row=>String(row.id)!==String(old.id)&&(!expenseId||String(row.sourceExpenseId)!==expenseId));
+    await loadSharedGarage();
     v108EditingCarEntry=null;setSync('Sincronizzato');renderAll();openVehicleDetail(vehicleId);toast('Voce eliminata');
   }catch(error){
     if(user!==window.__currentUserId)return;
@@ -6263,7 +6291,7 @@ function v12AutoHTML(v){
   const hist=s.rows.map(x=>`<button class="v108-expense-row" onclick="editCarEntry('${String(x.id).replace(/'/g,"\\'")}')"><span class="ico"><i data-lucide="${x.kind==='deadline'?'calendar-clock':v108Icon(v108Category(x))}"></i></span><span><b>${escapeHTML(x.name||v108Category(x))}</b><small>${dateIT(x.date)}${x.km?' · '+Number(x.km).toLocaleString('it-IT')+' km':''}${x.liters?' · '+x.liters+' L':''}</small></span><strong>${x.amount?eur(x.amount):''}</strong><i data-lucide="chevron-right"></i></button>`).join('');
   return `<div class="v165-auto-detail v1616-auto"><section class="v1616-car-hero"><button class="v1616-car-edit" type="button" onclick="editCurrentVehicle()" aria-label="Modifica auto"><i data-lucide="ellipsis"></i></button><img class="v108-car-hero-img" src="${v108CarImage()}" alt="${escapeHTML(v.name)}"><div class="v1616-car-title"><span>LA VOSTRA AUTO</span><h2>${escapeHTML(v.name)}</h2><p>${[v.year,v.fuel,v.plate].filter(Boolean).map(escapeHTML).join(' · ')}</p></div><div class="v1616-car-km"><b>${v.km?Number(v.km).toLocaleString('it-IT'):'—'}</b><span>km attuali</span></div></section><div class="v108-actions v1616-car-actions"><button type="button" onclick="openCarEntry('expense','Benzina')"><i data-lucide="fuel"></i><span>Benzina</span></button><button type="button" onclick="openCarEntry('expense','Manutenzione')"><i data-lucide="wrench"></i><span>Manutenzione</span></button><button type="button" onclick="openCarEntry('expense','Assicurazione')"><i data-lucide="shield-check"></i><span>Assicurazione</span></button><button type="button" onclick="openCarEntry('deadline')"><i data-lucide="calendar-clock"></i><span>Scadenze</span></button></div><div class="v108-stat-head v1616-section-head"><div><span class="v1616-eyebrow">${y}</span><h3>Costi e utilizzo</h3></div></div><div class="v108-stat-grid v1616-stat-grid"><div class="v108-stat v1616-stat-main"><span>Spese ${y}</span><b>${eur(s.total)}</b><small>${eur(s.monthly)} / mese</small></div><div class="v108-stat"><span>Costo/km</span><b>${s.costKm==null?'—':eur(s.costKm)}</b><small>${s.distance?Number(s.distance).toLocaleString('it-IT')+' km tracciati':'Dati insufficienti'}</small></div><div class="v108-stat"><span>Consumo medio</span><b>${s.kmL==null?'—':s.kmL.toFixed(1)}</b><small>${s.kmL==null?'Aggiungi litri + km':'km/L'}</small></div></div><div class="v1616-section-head v1616-cost-head"><div><span class="v1616-eyebrow">RIPARTIZIONE</span><h3>Dove spendete</h3></div></div><div class="v108-breakdown v1616-breakdown">${breakdown||'<div class="v105-empty">Le categorie compariranno qui con le prime spese.</div>'}</div><div class="v1616-section-head v1616-history-head"><div><span class="v1616-eyebrow">STORICO</span><h3>Ultime spese</h3></div></div>${hist||'<div class="v105-empty">Ancora nessuna voce per questa auto.</div>'}</div>`;
 }
-function renderAutoPage(){const h=document.getElementById('v12-auto-page');if(!h)return;const v=(garageVehicles||[])[0];h.innerHTML=v12AutoHTML(v);try{lucide.createIcons()}catch(_){}}
+function renderAutoPage(){const h=document.getElementById('v12-auto-page');if(!h)return;if(!garageSync.ready&&!garageVehicles.length){h.innerHTML='<div class="v105-garage-empty"><h3>Garage da sincronizzare</h3><p>Non è stato possibile caricare le spese. Nessun dato è stato cancellato.</p><button class="primary" onclick="load().then(renderAutoPage)">Riprova</button></div>';return;}const v=(garageVehicles||[])[0];h.innerHTML=v12AutoHTML(v);try{lucide.createIcons()}catch(_){}}
 const _bil12SaveCarEntry=saveCarEntry;saveCarEntry=async function(e){await _bil12SaveCarEntry(e);renderAutoPage()}
 
 
@@ -6421,7 +6449,7 @@ function v128RenderProfileMovements(name){
 }
 const v128RenderProfileBase=renderProfile;
 renderProfile=function(name){v128RenderProfileBase(name);v128RenderProfileMovements(name);try{lucide.createIcons()}catch(_){}}
-setTimeout(async()=>{try{if(v128ReconcileAutoLedger()){await save();await saveAutomationPrefs();await saveSharedGarage();renderAll();}}catch(e){console.warn('Auto ledger reconcile',e)}},1400);
+setTimeout(async()=>{try{if(garageSync.ready&&garageVehicles.length&&v128ReconcileAutoLedger()){await save();await saveAutomationPrefs();await saveSharedGarage();renderAll();}}catch(e){console.warn('Auto ledger reconcile',e)}},1400);
 
 /* ===== BIL 19.5 · Full-app regression guard ===== */
 function runFullAppRegressionAudit(){

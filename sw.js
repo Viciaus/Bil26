@@ -1,10 +1,10 @@
-const BIL_VERSION='21.8.17';
-const SHELL_CACHE='bil-v21-8-17';
-const STATIC_CACHE='bil-v21-8-17-static';
+const BIL_VERSION='21.8.18';
+const SHELL_CACHE='bil-v21-8-18';
+const STATIC_CACHE='bil-v21-8-18-static';
 const CDN_CACHE='bil-v21-8-5-cdn';
 const SHELL=[
   './','./index.html','./privacy.html','./terms.html',
-  './assets/app.css?v=21.8.17','./assets/panoramica.css?v=21.8.17','./assets/traguardi.css?v=21.8.17','./js/app.js?v=21.8.17','./js/traguardi.js?v=21.8.17','./manifest.webmanifest?v=21.8.17','./assets/dashboard.css?v=21.8.17','./js/dashboard.js?v=21.8.17',
+  './assets/app.css?v=21.8.18','./assets/panoramica.css?v=21.8.18','./assets/traguardi.css?v=21.8.18','./js/app.js?v=21.8.18','./js/traguardi.js?v=21.8.18','./manifest.webmanifest?v=21.8.18','./assets/dashboard.css?v=21.8.18','./js/dashboard.js?v=21.8.18',
   './assets/opel-mokka-2023.png','./apple-touch-icon.png','./favicon-32.png','./icon-192.png','./icon-512.png'
 ];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(SHELL_CACHE).then(c=>c.addAll(SHELL)))});
