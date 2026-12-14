@@ -40,7 +40,7 @@ function expenseCategories(owner,k){
 }
 function renderHomeDashboard(){
  const host=$('bd-home');if(!host)return;
- const owner=secureOwner();if(!owner){host.replaceChildren();chart('bdHome');return;}
+ const owner=secureOwner();if(!owner){host.replaceChildren();chart('bdHome');chart('bdHomeCategories');return;}
  if(homePrefs.owner!==owner)Object.assign(homePrefs,{owner,range:6,month:monthKey()});
  const months=lastMonths(homePrefs.range);
  if(!months.includes(homePrefs.month))homePrefs.month=months.at(-1);
@@ -51,13 +51,22 @@ function renderHomeDashboard(){
   const row=series.find(r=>r.k===k);if(!row)return;
   const cats=expenseCategories(owner,k),out=host.querySelector('.bd-readout');
   out.innerHTML='<div class="bd-head bd-subhead"><h3>Dettaglio mese</h3>'+selectHTML('Mese',months.map(m=>[m,label(m)]),k)+'</div>'+metrics([['Entrate',eur(row.income)],['Uscite',eur(row.expense)],['Saldo',signed(row.income-row.expense)]])+
-  '<h3>Ripartizione delle spese</h3>'+bars(cats,row.expense)+
+  '<h3>Ripartizione delle spese</h3>'+(cats.length?'<div class="bh-category-layout"><div class="bd-ring bd-sensitive"><canvas role="img" aria-label="Ripartizione spese per categoria"></canvas></div><div>'+bars(cats,row.expense,true)+'</div></div><div class="bh-category-detail" aria-live="polite"></div>':'<p class="bd-note">Nessuna spesa registrata.</p>')+
   (k===monthKey()?'<p class="bd-note">Mese in corso: dati parziali.</p>':'');
   out.querySelector('select').onchange=e=>renderMonth(e.target.value);
+  const categoryRows=normalizedTransactions().filter(t=>t.kind==='expense'&&t.month===k&&transactionPersonalShare(t,owner)>0);
+  const pickCategory=i=>{
+   const cat=cats[i];if(!cat)return;
+   const detail=out.querySelector('.bh-category-detail'),matches=categoryRows.filter(t=>(t.category||'Altro')===cat.label);
+   detail.innerHTML='<div class="bd-head bd-subhead"><h3>'+escapeHTML(cat.label)+'</h3><span>'+eur(cat.value)+'</span></div><p class="bd-note">Tocca una voce per aprire il movimento originale (importo qui: tua quota).</p>'+matches.slice(0,10).map((t,j)=>'<button type="button" class="bh-row" data-bh-category-row="'+j+'"><span class="bh-row-copy"><b>'+escapeHTML(t.title||t.category||'Spesa')+'</b><small>'+escapeHTML(dateIT(t.date))+'</small></span><strong>'+eur(transactionPersonalShare(t,owner))+'</strong></button>').join('')+(matches.length>10?'<button class="bil-text-link" type="button" onclick="go(&#39;movements&#39;)">Tutti i movimenti</button>':'');
+   detail.querySelectorAll('[data-bh-category-row]').forEach(b=>b.onclick=()=>editMovement(transactionToMovement(matches[Number(b.dataset.bhCategoryRow)])));
+  };
+  out.querySelectorAll('[data-bd-index]').forEach(b=>b.onclick=()=>pickCategory(Number(b.dataset.bdIndex)));
+  chart('bdHomeCategories',out.querySelector('.bd-ring canvas'),cats.length?{type:'doughnut',data:{labels:cats.map(c=>c.label),datasets:[{data:cats.map(c=>c.value),backgroundColor:cats.map((_,i)=>colors[i%colors.length]),borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:'72%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+eur(c.raw)+' · '+(row.expense>0?pct(c.raw/row.expense):'—')}}},onClick:(_,p)=>p.length&&pickCategory(p[0].index)}}:null);
  };
  host.querySelector('select').onchange=e=>{homePrefs.range=Number(e.target.value);renderHomeDashboard()};
  renderMonth(homePrefs.month);
- const opt=canvasOptions();opt.onClick=(_,points)=>{if(points.length)renderMonth(series[points[0].index].k)};
+ const opt=canvasOptions();opt.animation=matchMedia('(prefers-reduced-motion: reduce)').matches?false:{duration:220};opt.onClick=(_,points)=>{if(points.length)renderMonth(series[points[0].index].k)};
  chart('bdHome',host.querySelector('canvas'),{type:'bar',data:{labels:months.map(label),datasets:[
   {label:'Entrate',data:series.map(r=>r.income),backgroundColor:colors[0],borderRadius:5,maxBarThickness:22},
   {label:'Uscite',data:series.map(r=>r.expense),backgroundColor:colors[2],borderRadius:5,maxBarThickness:22}]},options:opt});
@@ -219,7 +228,7 @@ const originalLogout=logout;
 logout=async function(...args){
  const result=await originalLogout.apply(this,args);
  for(const id of ['bd-home','bd-wealth','bd-wealth-explorer','bd-portfolio','bd-profile-wealth','profile-pac-history','investment-detail-history'])$(id)?.replaceChildren();
- for(const id of ['bdHome','bdAllocation','wealthAnalysis','profileInvestmentTrend','investmentDetail','profileAssets'])chart(id);
+ for(const id of ['bdHome','bdHomeCategories','bdAllocation','wealthAnalysis','profileInvestmentTrend','investmentDetail','profileAssets'])chart(id);
  return result;
 };
 // Expose only calculation helpers for synthetic-data regression tests, not financial records.

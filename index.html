@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.18" name="app-version"/>
+<meta content="21.8.19" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,15 +17,16 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.18" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.19" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.18" rel="stylesheet"/>
-<link href="assets/panoramica.css?v=21.8.18" rel="stylesheet"/>
-<link href="assets/traguardi.css?v=21.8.18" rel="stylesheet"/>
-<link href="assets/dashboard.css?v=21.8.18" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.19" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.19" rel="stylesheet"/>
+<link href="assets/traguardi.css?v=21.8.19" rel="stylesheet"/>
+<link href="assets/dashboard.css?v=21.8.19" rel="stylesheet"/>
+<link href="assets/home.css?v=21.8.19" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -52,10 +53,11 @@
 <section class="view active" id="view-home">
 <div class="dash-header">
 <div><div class="v124-eyebrow">QUADRO GENERALE</div><h1 id="dash-greeting">Bentornata</h1><p>Patrimonio, mese e prossimi impegni.</p></div>
-<div class="dash-date" id="dash-date">—</div>
+<div class="dash-date" id="dash-date">—</div><button class="bh-settings bil-modern-only" hidden type="button" onclick="openHomeCustomize()" aria-label="Personalizza Home"><i data-lucide="sliders-horizontal"></i></button>
 </div>
 <section class="v12-wealth-hero">
   <div class="v12-wealth-top"><div class="v169-wealth-copy"><span>Patrimonio netto personale</span><div class="v169-wealth-value-row"><b id="v12-net-worth" data-private-amount>—</b><button class="v169-privacy-eye" id="v152-privacy-eye" type="button" onclick="return toggleWealthPrivacy(event)" aria-label="Nascondi importi" aria-pressed="false"><i data-lucide="eye"></i></button></div></div><div class="v152-wealth-actions"><button onclick="openWealthDetail()" aria-label="Dettagli patrimonio"><i data-lucide="arrow-up-right"></i></button></div></div>
+  <div class="bh-wealth-history bil-modern-only" id="bh-wealth-history" hidden></div>
   <div class="v12-wealth-split"><div><span>Patrimonio netto comune</span><b id="v12-shared-worth" data-private-amount>—</b></div></div>
   <div class="v12-month-pulse">
     <button onclick="go('movements')"><span>Entrate</span><b id="v12-income" data-private-amount>—</b></button>
@@ -69,21 +71,31 @@
 </section>
 <div class="bil-modern-only bil-summary" hidden>
   <section class="bil-surface">
-    <div class="bil-section-head"><h2>Questo mese</h2><button class="bil-text-link" type="button" onclick="go('movements')">Movimenti <i data-lucide="chevron-right"></i></button></div>
+    <div class="bil-section-head"><h2 id="bh-month-title">Questo mese</h2><button class="bil-text-link" type="button" onclick="go('movements')">Movimenti <i data-lucide="chevron-right"></i></button></div>
     <dl class="bil-month-grid">
       <div><dt>Entrate</dt><dd id="bil-home-income" data-summary-value>—</dd></div>
       <div><dt>Uscite</dt><dd id="bil-home-expenses" data-summary-value>—</dd></div>
       <div><dt>Saldo</dt><dd id="bil-home-cashflow" data-summary-value>—</dd></div>
     </dl>
+    <div id="bh-savings" class="bh-savings"></div>
     <div class="bil-budget">
       <div class="bil-section-head"><h3>Budget mensile</h3><button class="bil-text-link" type="button" onclick="openBudget()" id="bil-budget-action">Imposta</button></div>
       <div id="bil-budget-detail" hidden><progress id="bil-budget-progress" aria-label="Quota di budget utilizzata" value="0" max="100"></progress><p id="bil-budget-copy" data-summary-value></p></div>
     </div>
     <button class="bil-text-link bil-monthly-link" type="button" onclick="openMonthlyReport()">Report mensile <i data-lucide="chevron-right"></i></button>
   </section>
-  <section class="bd-card" id="bd-home" aria-label="Dashboard mensile"></section>
-  <section class="bil-surface" aria-labelledby="bil-upcoming-title">
+  <section class="bil-surface bh-forecast" id="bh-forecast" aria-label="Previsione mensile"></section>
+  <div class="bh-tasks">
+    <button class="bil-inbox-action" type="button" id="bil-home-settlement" onclick="openDebtPanel()" hidden><i data-lucide="users-round"></i><span>Da regolare</span><strong id="bil-home-settlement-amount" data-summary-value></strong><i data-lucide="chevron-right"></i></button>
+    <button class="bil-inbox-action" type="button" id="bil-home-inbox" onclick="openInbox()" hidden><i data-lucide="inbox"></i><span id="bil-home-inbox-text"></span><i data-lucide="chevron-right"></i></button>
+  </div>
+  <details class="bh-customize" id="bh-customize"><summary>Personalizza le sezioni</summary><div id="bh-preferences"></div></details>
+  <div id="bh-module-list">
+  <section class="bil-surface bh-module" id="bh-insights" data-bh-module="insights" aria-label="BIL Intelligence"></section>
+  <section class="bd-card bh-module" id="bd-home" data-bh-module="charts" aria-label="Dashboard mensile"></section>
+  <section class="bil-surface bh-module" data-bh-module="agenda" aria-labelledby="bil-upcoming-title">
     <div class="bil-section-head"><h2 id="bil-upcoming-title">Prossimi 30 giorni</h2><button class="bil-text-link" type="button" onclick="openAgendaPanel()">Agenda <i data-lucide="chevron-right"></i></button></div>
+    <div id="bh-calendar"></div>
     <dl class="bil-upcoming-totals" id="bil-upcoming-totals" hidden>
       <div><dt>In agenda</dt><dd id="bil-upcoming-confirmed" data-summary-value>—</dd></div>
       <div><dt>Stimati</dt><dd id="bil-upcoming-estimated" data-summary-value>—</dd></div>
@@ -91,8 +103,10 @@
     <ul class="bil-upcoming-list" id="bil-upcoming-list"></ul>
     <p id="bil-upcoming-empty" class="bil-subtle">Nessun impegno in programma.</p>
   </section>
-  <button class="bil-inbox-action" type="button" id="bil-home-settlement" onclick="openDebtPanel()" hidden><i data-lucide="users-round"></i><span>Da regolare</span><strong id="bil-home-settlement-amount" data-summary-value></strong><i data-lucide="chevron-right"></i></button>
-  <button class="bil-inbox-action" type="button" id="bil-home-inbox" onclick="openInbox()" hidden><i data-lucide="inbox"></i><span id="bil-home-inbox-text"></span><i data-lucide="chevron-right"></i></button>
+  <section class="bil-surface bh-module" data-bh-module="investments" id="bh-investments"></section>
+  <section class="bil-surface bh-module" data-bh-module="goals" id="bh-goals"></section>
+  <section class="bil-surface bh-module" data-bh-module="recent" id="bh-recent"></section>
+  </div>
 </div>
 <button type="button" class="bil-modern-only bil-home-detail-toggle" id="bil-home-detail-toggle" onclick="toggleHomeDetails()" aria-expanded="false" hidden><span>Altri dettagli della Home</span><i data-lucide="chevron-down"></i></button>
 <section class="v12-after-card"><div><span>Dopo gli impegni</span><b id="v12-after">—</b><small id="v12-after-note">Ricorrenti e scadenze ancora da sostenere</small></div><span class="v12-after-status" id="v12-after-status">—</span></section>
@@ -1099,7 +1113,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.18</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.19</em></div>
 </div></section>
 
 </div></div>
@@ -1124,8 +1138,9 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.18"></script>
-<script src="js/traguardi.js?v=21.8.18"></script>
-<script src="js/dashboard.js?v=21.8.18"></script>
+<script src="js/app.js?v=21.8.19"></script>
+<script src="js/traguardi.js?v=21.8.19"></script>
+<script src="js/dashboard.js?v=21.8.19"></script>
+<script src="js/home.js?v=21.8.19"></script>
 </body>
 </html>

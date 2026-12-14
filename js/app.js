@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.18';
+const APP_VERSION='21.8.19';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
