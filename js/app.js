@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.19';
+const APP_VERSION='21.8.20';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -2123,7 +2123,7 @@ function renderHome30Chart(){
   charts.home30?.destroy();
   charts.home30=new Chart(c,{
     data:{
-      labels:days.map(d=>new Date(d+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'})),
+      bilDrill:{kind:'daily',periods:days},labels:days.map(d=>new Date(d+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'})),
       datasets:[
         {type:'bar',label:'Spesa giornaliera',data:values,backgroundColor:'rgba(10,132,255,.30)',borderColor:'rgba(10,132,255,.55)',borderWidth:1,borderRadius:5,maxBarThickness:13},
         {type:'line',label:'Media mobile 7g',data:rolling,borderColor:'#0a84ff',backgroundColor:'transparent',tension:.34,pointRadius:0,borderWidth:2.3}
@@ -3277,11 +3277,11 @@ function renderSpark(){
   let snaps=(state.commonSnapshots||[]).slice().sort((a,b)=>a.month.localeCompare(b.month)).slice(-12);
   if(!snaps.length)snaps=[{month:monthKey(),value:commonGoalsTotals().net}];
   charts.spark?.destroy();
-  charts.spark=new Chart(c,{type:'line',data:{labels:snaps.map(x=>monthLabel(x.month,true)),datasets:[{data:snaps.map(x=>+x.value||0),borderColor:'#0a84ff',backgroundColor:'rgba(10,132,255,.10)',fill:true,tension:.3,borderWidth:2.4,pointRadius:snaps.length<3?2:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>eur(c.parsed.y)}}},scales:{x:{display:false},y:{display:false}}}})
+  charts.spark=new Chart(c,{type:'line',data:{bilDrill:{kind:'common',periods:snaps.map(x=>x.month)},labels:snaps.map(x=>monthLabel(x.month,true)),datasets:[{data:snaps.map(x=>+x.value||0),borderColor:'#0a84ff',backgroundColor:'rgba(10,132,255,.10)',fill:true,tension:.3,borderWidth:2.4,pointRadius:snaps.length<3?2:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>eur(c.parsed.y)}}},scales:{x:{display:false},y:{display:false}}}})
 }
 function setMovementFilter(el){movementFilter=el.dataset.filter;document.querySelectorAll('#movement-chips .chip').forEach(x=>x.classList.remove('active'));el.classList.add('active');renderMovements()}
 function resetMovementFilters(){
-  movementFilter='all';
+  movementFilter='all';window.BILDrillDate='';window.BILDrillCategory='';window.BILDrillMonth='';
   document.querySelectorAll('#movement-chips .chip').forEach(x=>x.classList.toggle('active',x.dataset.filter==='all'));
   for(const id of ['movement-search','bil-movement-month','bil-movement-origin','bil-movement-min']){
     const input=document.getElementById(id);if(input)input.value='';
@@ -3293,7 +3293,10 @@ function bilSearchText(value){
 }
 function bilMovementMatches(row,criteria){
   const {type,month,origin,minimum,query}=criteria;
-  if(type!=='all'&&row.type!==type)return false;
+  if(type==='uscite'&&!['casa','auto','comuni','personali'].includes(row.type))return false;
+  if(type!=='all'&&type!=='uscite'&&row.type!==type)return false;
+  if(criteria.day&&String(row.date||'')!==criteria.day)return false;
+  if(criteria.category&&bilSearchText(row.category)!==bilSearchText(criteria.category))return false;
   if(month&&!String(row.date||'').startsWith(month))return false;
   const revolut=row.origin==='openbanking';
   if(origin==='revolut'&&!revolut||origin==='other'&&revolut)return false;
@@ -3310,7 +3313,7 @@ function readBilMovementCriteria(rows){
     select.replaceChildren(new Option('Tutti',''),...months.map(key=>new Option(monthLabel(key),key)));
     if(months.includes(month))select.value=month;
   }
-  return {type:movementFilter,month:classic?'':select?.value||'',
+  return {type:movementFilter,day:window.BILDrillDate||'',category:window.BILDrillCategory||'',month:window.BILDrillMonth||(classic?'':select?.value||''),
     origin:classic?'':document.getElementById('bil-movement-origin')?.value||'',
     minimum:classic?0:Math.max(0,Number(document.getElementById('bil-movement-min')?.value)||0),
     query:bilSearchText(document.getElementById('movement-search')?.value)};
@@ -3371,14 +3374,14 @@ function renderMovements(){
   if(document.getElementById('transfer-history')?.open)loadAccountTransfers();
   const all=allMovements(),mk=monthKey(),fm=financialMonthModel(currentLoggedPartner(),mk),month=fm.movements.rows,out=fm.movements.byType.all,inc=fm.movements.byType.entrate;
   const criteria=readBilMovementCriteria(all),arr=all.filter(row=>bilMovementMatches(row,criteria));
-  const customFilter=Boolean(criteria.month||criteria.origin||criteria.minimum||criteria.query);
+  const customFilter=Boolean(criteria.month||criteria.origin||criteria.minimum||criteria.query||criteria.day||criteria.category);
   const summary=document.getElementById('movement-summary');if(summary){const balance=inc-out;summary.innerHTML=`<div class="v1623-summary-cell"><span>Entrate</span><b class="positive">${eur(inc)}</b></div><div class="v1623-summary-cell"><span>Uscite</span><b>${eur(out)}</b></div><div class="v1623-summary-balance"><span>Saldo del mese</span><b class="${balance>=0?'positive':''}">${balance>=0?'+':''}${eur(balance)}</b><small>${month.length} movimenti</small></div>`;}
   const filterTotal=document.getElementById('movement-filter-total');
   if(filterTotal){
-    const meta={casa:['Casa','Speso'],auto:['Auto','Speso'],comuni:['Noi','Speso'],personali:['Personali','Speso'],entrate:['Entrate','Entrate'],versamenti:['Versamenti','Versato']}[movementFilter];
+    const meta={uscite:['Uscite','Speso'],casa:['Casa','Speso'],auto:['Auto','Speso'],comuni:['Noi','Speso'],personali:['Personali','Speso'],entrate:['Entrate','Entrate'],versamenti:['Versamenti','Versato']}[movementFilter];
     if(meta){
-      const selected=customFilter?arr:month.filter(x=>x.type===movementFilter);
-      const value=customFilter?selected.reduce((sum,row)=>sum+Math.abs(row.amount),0):fm.movements.byType[movementFilter]||0;
+      const selected=customFilter?arr:month.filter(x=>movementFilter==='uscite'?['casa','auto','comuni','personali'].includes(x.type):x.type===movementFilter);
+      const value=customFilter||movementFilter==='uscite'?selected.reduce((sum,row)=>sum+Math.abs(row.amount),0):fm.movements.byType[movementFilter]||0;
       const period=criteria.month?monthLabel(criteria.month):customFilter?'Risultati filtrati':monthLabel(mk,true);
       filterTotal.hidden=false;
       filterTotal.innerHTML=`<div><span>${meta[0]} · ${period}</span><small>${selected.length} ${selected.length===1?'movimento':'movimenti'}</small></div><strong>${meta[1]==='Speso'?'−':''}${eur(value)}</strong>`;
@@ -3386,7 +3389,7 @@ function renderMovements(){
     }else{filterTotal.hidden=true;filterTotal.innerHTML='';v178MovementInsight(movementFilter,mk,[]);}
   }
   const results=document.getElementById('bil-movement-results');
-  if(results)results.textContent=customFilter?(arr.length===1?'1 movimento registrato':arr.length+' movimenti registrati'):'';
+  if(results)results.textContent=customFilter?((criteria.day?dateIT(criteria.day)+' · ':'')+(criteria.category?criteria.category+' · ':'')+(arr.length===1?'1 movimento registrato':arr.length+' movimenti registrati')):'';
   let groups={};arr.forEach(m=>{let k=(m.date||'').slice(0,7)||'Senza data';(groups[k]??=[]).push(m)});
   let html=Object.keys(groups).sort().reverse().map(k=>`<div class="month-title v164-month-title">${k==='Senza data'?k:monthLabel(k)}<span>${groups[k].length}</span></div><div class="card list v128-movement-list">${groups[k].map(x=>movementRow(x)).join('')}</div>`).join('');
   if(!html){
@@ -3700,7 +3703,7 @@ async function saveGoalEdit(e){
 async function deleteCurrentGoal(){if(!currentGoalKey?.startsWith('custom:'))return;const i=+currentGoalKey.split(':')[1],p=state.customPockets[i];if(!p)return;if(!await askConfirm('Elimina obiettivo',`Eliminare “${p.name}” e il suo storico di versamenti?`))return;softDelete('customPockets',p,'Obiettivo '+p.name);state.customPockets.splice(i,1);
   delete goalSettings.targetDates?.[currentGoalKey];delete goalSettings.priorities?.[currentGoalKey];
   document.getElementById('panel-goal-detail').classList.remove('open');await Promise.all([save(),saveGoalSettings()]);go('goals')}
-function renderGoalContributionChart(g){const c=document.getElementById('goalContributionChart');if(!c||!window.Chart)return;const months=lastMonths(6),marina=months.map(k=>g.deposits.filter(d=>d.partner==='Marina'&&(d.date||'').startsWith(k)).reduce((a,d)=>a+(+d.amount||0),0)),vincenzo=months.map(k=>g.deposits.filter(d=>d.partner==='Vincenzo'&&(d.date||'').startsWith(k)).reduce((a,d)=>a+(+d.amount||0),0));charts.goalContribution?.destroy();charts.goalContribution=new Chart(c,{type:'bar',data:{labels:months.map(x=>monthLabel(x,true)),datasets:[{label:'Marina',data:marina,borderRadius:6},{label:'Vincenzo',data:vincenzo,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,font:{size:10}}}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true,grid:{color:'rgba(128,128,128,.10)'}}}}})}
+function renderGoalContributionChart(g){const c=document.getElementById('goalContributionChart');if(!c||!window.Chart)return;const months=lastMonths(6),marina=months.map(k=>g.deposits.filter(d=>d.partner==='Marina'&&(d.date||'').startsWith(k)).reduce((a,d)=>a+(+d.amount||0),0)),vincenzo=months.map(k=>g.deposits.filter(d=>d.partner==='Vincenzo'&&(d.date||'').startsWith(k)).reduce((a,d)=>a+(+d.amount||0),0));charts.goalContribution?.destroy();charts.goalContribution=new Chart(c,{type:'bar',data:{bilDrill:{kind:'goal',periods:months},labels:months.map(x=>monthLabel(x,true)),datasets:[{label:'Marina',data:marina,borderRadius:6},{label:'Vincenzo',data:vincenzo,borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:7,font:{size:10}}}},scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true,grid:{color:'rgba(128,128,128,.10)'}}}}})}
 
 function openGoalDetail(key){
   currentGoalKey=key;closeSheets();document.getElementById('panel-goal-detail').classList.add('open');document.body.style.overflow='hidden';
@@ -3768,7 +3771,7 @@ function renderHouseYearPie(){
   const entries=Object.entries(totals).sort((a,b)=>b[1]-a[1]),total=entries.reduce((a,x)=>a+x[1],0);
   const totalEl=document.getElementById('house-year-total');if(totalEl)totalEl.textContent=eur(total);
   const canvas=document.getElementById('houseYearPie');
-  if(canvas&&window.Chart){charts.houseYearPie?.destroy();charts.houseYearPie=new Chart(canvas,{type:'doughnut',data:{labels:entries.map(x=>x[0]),datasets:[{data:entries.map(x=>x[1]),backgroundColor:['#0a84ff','#32ade6','#30d158','#ff9f0a','#bf5af2','#ff453a','#64d2ff','#ffd60a','#5e5ce6','#8e8e93'],borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:'72%',layout:{padding:8},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${eur(ctx.raw)}`}}}}})}
+  if(canvas&&window.Chart){charts.houseYearPie?.destroy();charts.houseYearPie=new Chart(canvas,{type:'doughnut',data:{bilDrill:{kind:'house-category',year},labels:entries.map(x=>x[0]),datasets:[{data:entries.map(x=>x[1]),backgroundColor:['#0a84ff','#32ade6','#30d158','#ff9f0a','#bf5af2','#ff453a','#64d2ff','#ffd60a','#5e5ce6','#8e8e93'],borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:'72%',layout:{padding:8},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${eur(ctx.raw)}`}}}}})}
   const leg=document.getElementById('house-year-legend');if(leg)leg.innerHTML=entries.length?entries.map(([n,v])=>`<button class="barrow click-card" style="width:100%;background:transparent;text-align:left" onclick="openHouseYearCategory('${year}','${encodeURIComponent(n)}')"><div class="barlabel">${escapeHTML(n)}</div><div class="barvalue">${eur(v)} · ${total?Math.round(v/total*100):0}%</div></button>`).join(''):`<div class="empty">Nessuna spesa Casa registrata per ${year}.</div>`;
   lucide.createIcons();
 }
@@ -3977,7 +3980,7 @@ function renderHouseTrend(year){
     charts.house?.destroy();
     charts.house=new Chart(c,{
       type:'bar',
-      data:{labels,datasets:[{data:values,backgroundColor:'rgba(50,173,230,.72)',borderRadius:7,maxBarThickness:24}]},
+      data:{bilDrill:{kind:'house-month',periods:months},labels,datasets:[{data:values,backgroundColor:'rgba(50,173,230,.72)',borderRadius:7,maxBarThickness:24}]},
       options:{
         responsive:true,maintainAspectRatio:false,
         plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>eur(ctx.raw)}}},
@@ -4906,13 +4909,13 @@ function renderProfile(name){
   const wc=document.getElementById('profileWealthTrendChart');
   if(wc&&window.Chart){
     charts.profileWealthTrend?.destroy();
-    charts.profileWealthTrend=new Chart(wc,{type:'line',data:{labels:wealthMonths.map(x=>monthLabel(x,true)),datasets:[{label:'Patrimonio personale',data:wealthData,borderColor:'#0a84ff',backgroundColor:'rgba(10,132,255,.10)',fill:true,tension:.32,borderWidth:2.6,spanGaps:false,pointRadius:wealthSeries.map(row=>row.estimated?5:3),pointStyle:wealthSeries.map(row=>row.estimated?'triangle':'circle'),pointHoverRadius:5}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>eur(c.parsed.y)+' · '+(wealthSeries[c.dataIndex].estimated?'Stima':'Rilevazione')}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,font:{size:9}}},y:{beginAtZero:false,grid:{color:'rgba(128,128,128,.09)'},ticks:{font:{size:9},callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',maximumFractionDigits:1}).format(v)+' €'}}}}})
+    charts.profileWealthTrend=new Chart(wc,{type:'line',data:{bilDrill:{kind:'wealth',periods:wealthMonths},labels:wealthMonths.map(x=>monthLabel(x,true)),datasets:[{label:'Patrimonio personale',data:wealthData,borderColor:'#0a84ff',backgroundColor:'rgba(10,132,255,.10)',fill:true,tension:.32,borderWidth:2.6,spanGaps:false,pointRadius:wealthSeries.map(row=>row.estimated?5:3),pointStyle:wealthSeries.map(row=>row.estimated?'circle':'circle'),pointHoverRadius:5}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>eur(c.parsed.y)+' · '+(wealthSeries[c.dataIndex].estimated?'Stima':'Rilevazione')}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,font:{size:9}}},y:{beginAtZero:false,grid:{color:'rgba(128,128,128,.09)'},ticks:{font:{size:9},callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',maximumFractionDigits:1}).format(v)+' €'}}}}})
   }
 
   const flow=document.getElementById('profileFlowChart');
   if(flow&&window.Chart){
     charts.profileFlow?.destroy();
-    charts.profileFlow=new Chart(flow,{type:'bar',data:{labels:months.map(x=>monthLabel(x,true)),datasets:[{label:'Risparmio reale',data:savings,backgroundColor:'rgba(48,209,88,.72)',borderRadius:7,maxBarThickness:30}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{afterBody:items=>{const i=items[0].dataIndex;return [`Entrate: ${eur(incomes[i])}`,`Spese: ${eur(expenses[i])}`]}}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,font:{size:9}}},y:{grid:{color:'rgba(128,128,128,.10)'},ticks:{font:{size:9},callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',maximumFractionDigits:1}).format(v)+' €'}}}}})
+    charts.profileFlow=new Chart(flow,{type:'bar',data:{bilDrill:{kind:'savings-flow',periods:months},labels:months.map(x=>monthLabel(x,true)),datasets:[{label:'Risparmio reale',data:savings,backgroundColor:'rgba(48,209,88,.72)',borderRadius:7,maxBarThickness:30}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{afterBody:items=>{const i=items[0].dataIndex;return [`Entrate: ${eur(incomes[i])}`,`Spese: ${eur(expenses[i])}`]}}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6,font:{size:9}}},y:{grid:{color:'rgba(128,128,128,.10)'},ticks:{font:{size:9},callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',maximumFractionDigits:1}).format(v)+' €'}}}}})
   }
 
   document.getElementById('profile-month-table').innerHTML=months.slice().reverse().map(k=>{const i=months.indexOf(k),s=savings[i],r=incomes[i]?s/incomes[i]*100:0;return `<tr class="tap-row" onclick="openProfileMonth('${name}','${k}')"><td>${monthLabel(k)}</td><td>${eur(incomes[i])}</td><td>${eur(expenses[i])}</td><td class="${s>=0?'pos':'neg'}">${eur(s)}</td><td class="${r>=0?'pos':'neg'}">${r.toFixed(1)}%</td></tr>`}).join('');
@@ -5392,7 +5395,7 @@ function renderAnalytics(){
       type:'line',
       data:{labels:months.map(x=>monthLabel(x,true)),datasets:[{
         data:series.map(x=>x.value),spanGaps:false,tension:.28,borderWidth:2.5,borderColor:'#0a84ff',
-        pointRadius:series.map(x=>x.estimated?5:3),pointStyle:series.map(x=>x.estimated?'triangle':'circle'),
+        pointRadius:series.map(x=>x.estimated?5:3),pointStyle:series.map(x=>x.estimated?'circle':'circle'),
         pointBackgroundColor:series.map(x=>x.estimated?'#a46212':'#0a84ff'),
         segment:{borderDash:ctx=>series[ctx.p0DataIndex].estimated||series[ctx.p1DataIndex].estimated?[5,4]:undefined}
       }]},
@@ -5852,7 +5855,7 @@ function applyRequestedStartView(){
 
 installGlobalDiagnostics();
 initializeRuntime();
-boot();
+window.addEventListener("DOMContentLoaded",boot,{once:true});
 setupBILPWA();
 applyRequestedStartView();
 
@@ -6106,7 +6109,7 @@ renderGarage=function(){
 openVehicleDetail=function(id){
  currentVehicleId=id;const v=garageVehicles.find(x=>x.id===id);if(!v)return;const y=new Date().getFullYear(),s=v108Stats(id,y),cats=['Benzina','Manutenzione','Assicurazione','Bollo','Pedaggi','Parcheggio'],max=Math.max(1,...cats.map(c=>s.sums[c]||0));
  document.getElementById('v105-vehicle-detail-title').textContent='';
- const breakdown=cats.filter(c=>(s.sums[c]||0)>0).map(c=>`<button type="button" class="v108-break" onclick="openCarEntry('expense','${c}')"><span class="ico"><i data-lucide="${v108Icon(c)}"></i></span><span>${c}</span><span class="v108-bar"><i style="width:${Math.round((s.sums[c]||0)/max*100)}%"></i></span><b>${eur(s.sums[c]||0)}</b></button>`).join('');
+ const breakdown=cats.filter(c=>(s.sums[c]||0)>0).map(c=>`<button type="button" class="v108-break" onclick="BILNav.autoCategory('${c}')"><span class="ico"><i data-lucide="${v108Icon(c)}"></i></span><span>${c}</span><span class="v108-bar"><i style="width:${Math.round((s.sums[c]||0)/max*100)}%"></i></span><b>${eur(s.sums[c]||0)}</b></button>`).join('');
  const hist=s.rows.map(x=>`<button class="v108-expense-row" onclick="editCarEntry('${String(x.id).replace(/'/g,"\\'")}')"><span class="ico"><i data-lucide="${x.kind==='deadline'?'calendar-clock':v108Icon(v108Category(x))}"></i></span><span><b>${escapeHTML(x.name||v108Category(x))}</b><small>${dateIT(x.date)}${x.km?' · '+Number(x.km).toLocaleString('it-IT')+' km':''}${x.liters?' · '+x.liters+' L':''}</small></span><strong>${x.amount?eur(x.amount):''}</strong><i data-lucide="chevron-right"></i></button>`).join('');
  document.getElementById('v105-vehicle-detail-body').innerHTML=`<div class="v108-car-profile"><img class="v108-car-hero-img" src="${v108CarImage()}" alt="${escapeHTML(v.name)}"><h2>${escapeHTML(v.name)}</h2><p>${[v.year,v.fuel,v.plate].filter(Boolean).map(escapeHTML).join(' · ')}${v.km?' · '+Number(v.km).toLocaleString('it-IT')+' km':''}</p></div><div class="v108-actions"><button type="button" onclick="openCarEntry('expense','Benzina')"><i data-lucide="fuel"></i>Benzina</button><button type="button" onclick="openCarEntry('expense','Manutenzione')"><i data-lucide="wrench"></i>Manutenzione</button><button type="button" onclick="openCarEntry('deadline')"><i data-lucide="calendar"></i>Scadenza</button></div><div class="v108-stat-head"><h3>Statistiche</h3><span class="v108-year">${y}</span></div><div class="v108-stat-grid"><div class="v108-stat"><b>${eur(s.total)}</b><span>Spese totali</span></div><div class="v108-stat"><b>${eur(s.monthly)}</b><span>Media mensile</span></div><div class="v108-stat"><b>${s.costKm==null?'—':eur(s.costKm)}</b><span>Costo/km</span></div><div class="v108-stat"><b>${s.kmL==null?'—':s.kmL.toFixed(1)+' km/L'}</b><span>Consumo medio</span></div></div><div class="v108-breakdown">${breakdown||'<div class="v105-empty">Le categorie compariranno qui con le prime spese.</div>'}</div><h3 class="v108-history-title">Spese auto</h3>${hist||'<div class="v105-empty">Ancora nessuna voce per questa auto.</div>'}`;
  openV105Panel('vehicle-detail');try{lucide.createIcons()}catch(_){}
@@ -6287,7 +6290,7 @@ const _bil12RenderHome=renderHome;renderHome=function(){_bil12RenderHome();rende
 function v12AutoHTML(v){
   if(!v)return `<div class="v105-garage-empty v165-auto-empty"><i data-lucide="car-front"></i><h3>Il vostro garage è vuoto</h3><p>Aggiungi un’auto per raccogliere spese, statistiche e scadenze.</p><button class="primary" onclick="editVehicle()">Aggiungi auto</button></div>`;
   currentVehicleId=v.id;const y=new Date().getFullYear(),s=v108Stats(v.id,y),cats=['Benzina','Manutenzione','Assicurazione','Bollo','Pedaggi','Parcheggio'],max=Math.max(1,...cats.map(c=>s.sums[c]||0));
-  const breakdown=cats.filter(c=>(s.sums[c]||0)>0).map(c=>`<button type="button" class="v108-break" onclick="openCarEntry('expense','${c}')"><span class="ico"><i data-lucide="${v108Icon(c)}"></i></span><span>${c}</span><span class="v108-bar"><i style="width:${Math.round((s.sums[c]||0)/max*100)}%"></i></span><b>${eur(s.sums[c]||0)}</b></button>`).join('');
+  const breakdown=cats.filter(c=>(s.sums[c]||0)>0).map(c=>`<button type="button" class="v108-break" onclick="BILNav.autoCategory('${c}')"><span class="ico"><i data-lucide="${v108Icon(c)}"></i></span><span>${c}</span><span class="v108-bar"><i style="width:${Math.round((s.sums[c]||0)/max*100)}%"></i></span><b>${eur(s.sums[c]||0)}</b></button>`).join('');
   const hist=s.rows.map(x=>`<button class="v108-expense-row" onclick="editCarEntry('${String(x.id).replace(/'/g,"\\'")}')"><span class="ico"><i data-lucide="${x.kind==='deadline'?'calendar-clock':v108Icon(v108Category(x))}"></i></span><span><b>${escapeHTML(x.name||v108Category(x))}</b><small>${dateIT(x.date)}${x.km?' · '+Number(x.km).toLocaleString('it-IT')+' km':''}${x.liters?' · '+x.liters+' L':''}</small></span><strong>${x.amount?eur(x.amount):''}</strong><i data-lucide="chevron-right"></i></button>`).join('');
   return `<div class="v165-auto-detail v1616-auto"><section class="v1616-car-hero"><button class="v1616-car-edit" type="button" onclick="editCurrentVehicle()" aria-label="Modifica auto"><i data-lucide="ellipsis"></i></button><img class="v108-car-hero-img" src="${v108CarImage()}" alt="${escapeHTML(v.name)}"><div class="v1616-car-title"><span>LA VOSTRA AUTO</span><h2>${escapeHTML(v.name)}</h2><p>${[v.year,v.fuel,v.plate].filter(Boolean).map(escapeHTML).join(' · ')}</p></div><div class="v1616-car-km"><b>${v.km?Number(v.km).toLocaleString('it-IT'):'—'}</b><span>km attuali</span></div></section><div class="v108-actions v1616-car-actions"><button type="button" onclick="openCarEntry('expense','Benzina')"><i data-lucide="fuel"></i><span>Benzina</span></button><button type="button" onclick="openCarEntry('expense','Manutenzione')"><i data-lucide="wrench"></i><span>Manutenzione</span></button><button type="button" onclick="openCarEntry('expense','Assicurazione')"><i data-lucide="shield-check"></i><span>Assicurazione</span></button><button type="button" onclick="openCarEntry('deadline')"><i data-lucide="calendar-clock"></i><span>Scadenze</span></button></div><div class="v108-stat-head v1616-section-head"><div><span class="v1616-eyebrow">${y}</span><h3>Costi e utilizzo</h3></div></div><div class="v108-stat-grid v1616-stat-grid"><div class="v108-stat v1616-stat-main"><span>Spese ${y}</span><b>${eur(s.total)}</b><small>${eur(s.monthly)} / mese</small></div><div class="v108-stat"><span>Costo/km</span><b>${s.costKm==null?'—':eur(s.costKm)}</b><small>${s.distance?Number(s.distance).toLocaleString('it-IT')+' km tracciati':'Dati insufficienti'}</small></div><div class="v108-stat"><span>Consumo medio</span><b>${s.kmL==null?'—':s.kmL.toFixed(1)}</b><small>${s.kmL==null?'Aggiungi litri + km':'km/L'}</small></div></div><div class="v1616-section-head v1616-cost-head"><div><span class="v1616-eyebrow">RIPARTIZIONE</span><h3>Dove spendete</h3></div></div><div class="v108-breakdown v1616-breakdown">${breakdown||'<div class="v105-empty">Le categorie compariranno qui con le prime spese.</div>'}</div><div class="v1616-section-head v1616-history-head"><div><span class="v1616-eyebrow">STORICO</span><h3>Ultime spese</h3></div></div>${hist||'<div class="v105-empty">Ancora nessuna voce per questa auto.</div>'}</div>`;
 }

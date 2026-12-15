@@ -2,7 +2,7 @@
 (function(){
 'use strict';
 const $=id=>document.getElementById(id);
-const colors=['#3478d4','#229982','#d68b35','#8875c9','#d16b84','#657b93','#49a5c4','#b6a04b'];
+const colors=['#496fe8','#0d997f','#dd9b49','#8b72d5','#d3637e','#788ba9','#4bb5cc','#b7a14f'];
 const signed=n=>(n>0?'+':'')+eur(n);
 const pct=n=>new Intl.NumberFormat('it-IT',{style:'percent',maximumFractionDigits:1}).format(n);
 const compact=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR',notation:'compact',maximumFractionDigits:1}).format(n);
@@ -61,13 +61,13 @@ function renderHomeDashboard(){
    detail.innerHTML='<div class="bd-head bd-subhead"><h3>'+escapeHTML(cat.label)+'</h3><span>'+eur(cat.value)+'</span></div><p class="bd-note">Tocca una voce per aprire il movimento originale (importo qui: tua quota).</p>'+matches.slice(0,10).map((t,j)=>'<button type="button" class="bh-row" data-bh-category-row="'+j+'"><span class="bh-row-copy"><b>'+escapeHTML(t.title||t.category||'Spesa')+'</b><small>'+escapeHTML(dateIT(t.date))+'</small></span><strong>'+eur(transactionPersonalShare(t,owner))+'</strong></button>').join('')+(matches.length>10?'<button class="bil-text-link" type="button" onclick="go(&#39;movements&#39;)">Tutti i movimenti</button>':'');
    detail.querySelectorAll('[data-bh-category-row]').forEach(b=>b.onclick=()=>editMovement(transactionToMovement(matches[Number(b.dataset.bhCategoryRow)])));
   };
-  out.querySelectorAll('[data-bd-index]').forEach(b=>b.onclick=()=>pickCategory(Number(b.dataset.bdIndex)));
-  chart('bdHomeCategories',out.querySelector('.bd-ring canvas'),cats.length?{type:'doughnut',data:{labels:cats.map(c=>c.label),datasets:[{data:cats.map(c=>c.value),backgroundColor:cats.map((_,i)=>colors[i%colors.length]),borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:'72%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+eur(c.raw)+' · '+(row.expense>0?pct(c.raw/row.expense):'—')}}},onClick:(_,p)=>p.length&&pickCategory(p[0].index)}}:null);
+  out.querySelectorAll('[data-bd-index]').forEach(b=>b.onclick=()=>{const c=cats[Number(b.dataset.bdIndex)];if(c)window.BILNav?BILNav.movements(k,'uscite',c.label):pickCategory(Number(b.dataset.bdIndex))});
+  chart('bdHomeCategories',out.querySelector('.bd-ring canvas'),cats.length?{type:'doughnut',data:{bilDrill:{kind:'categories',periods:cats.map(()=>k)},labels:cats.map(c=>c.label),datasets:[{data:cats.map(c=>c.value),backgroundColor:cats.map((_,i)=>colors[i%colors.length]),borderWidth:0,hoverOffset:4}]},options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:'72%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+eur(c.raw)+' · '+(row.expense>0?pct(c.raw/row.expense):'—')}}},onClick:(_,p)=>p.length&&pickCategory(p[0].index)}}:null);
  };
  host.querySelector('select').onchange=e=>{homePrefs.range=Number(e.target.value);renderHomeDashboard()};
  renderMonth(homePrefs.month);
  const opt=canvasOptions();opt.animation=matchMedia('(prefers-reduced-motion: reduce)').matches?false:{duration:220};opt.onClick=(_,points)=>{if(points.length)renderMonth(series[points[0].index].k)};
- chart('bdHome',host.querySelector('canvas'),{type:'bar',data:{labels:months.map(label),datasets:[
+ chart('bdHome',host.querySelector('canvas'),{type:'bar',data:{bilDrill:{kind:'cashflow',periods:months},labels:months.map(label),datasets:[
   {label:'Entrate',data:series.map(r=>r.income),backgroundColor:colors[0],borderRadius:5,maxBarThickness:22},
   {label:'Uscite',data:series.map(r=>r.expense),backgroundColor:colors[2],borderRadius:5,maxBarThickness:22}]},options:opt});
 }
@@ -80,7 +80,7 @@ function renderWealthComposition(){
  const w=netWorthBreakdown(owner),parts=wealthParts(w),positive=parts.reduce((a,r)=>a+Math.max(0,r.value),0),negative=parts.reduce((a,r)=>a+Math.max(0,-r.value),0);
  host.innerHTML='<div class="bd-head"><div><h3>Attività e passività</h3><p>Situazione attuale · esclusi i fondi comuni</p></div></div>'+
  metrics([['Attività',eur(positive)],['Passività',eur(negative)],['Netto',eur(w.net)]])+
- bars(parts.map(r=>({...r,signed:true})),0)+
+ bars(parts.map(r=>({...r,signed:true})),0,true)+
  '<p class="bd-note">Attività meno passività = patrimonio netto. Un saldo di liquidità negativo riduce il patrimonio. I valori degli ETF possono includere prezzi stimati.</p>';
 }
 const wealthPrefs={owner:null,mode:'value',month:''};
@@ -102,7 +102,7 @@ function renderWealthExplorer(){
   const comps=comparableWealthComponents(r,wealthComponentRows.personal,false);
   out.innerHTML='<div class="bd-head bd-subhead">'+selectHTML('Mese',known.map(r=>[r.month,label(r.month)]),r.month)+'</div>'+
   metrics([['Patrimonio',eur(r.value),r.estimated?'Stima':'Snapshot'],['Vs mese prima',delta===null?'—':signed(delta),delta!==null&&(r.estimated||prev.estimated)?'Include stime':'']])+
-  (comps?bars(wealthComponentRows.personal.map(([k,l,s])=>({label:l,value:Number(comps[k])*s,signed:true})),0):'<p class="bd-note">La composizione di questa rilevazione non è disponibile o non coincide con il totale.</p>');
+  (comps?bars(wealthComponentRows.personal.map(([k,l,s])=>({label:l,value:Number(comps[k])*s,signed:true})),0,true):'<p class="bd-note">La composizione di questa rilevazione non è disponibile o non coincide con il totale.</p>');
   out.querySelector('select').onchange=e=>{wealthPrefs.month=e.target.value;selection()};
  };
  selection();
@@ -110,12 +110,12 @@ function renderWealthExplorer(){
  const opt=canvasOptions();opt.plugins.legend.display=false;opt.onClick=(_,p)=>{if(p.length&&series[p[0].index].value!=null){wealthPrefs.month=series[p[0].index].month;selection()}};
  const isDelta=wealthPrefs.mode==='change';
  const legend=el?.closest('.wealth-history-card')?.querySelector('.bil-chart-legend');
- if(legend)legend.innerHTML=isDelta?'<span><i class="bil-legend-dot"></i> Variazioni registrate</span><span><i class="bil-legend-triangle"></i> Arancione: include stime</span>':'<span><i class="bil-legend-dot"></i> Snapshot</span><span><i class="bil-legend-triangle"></i> Stima dai dati BIL</span>';
+ if(legend)legend.innerHTML=isDelta?'<span><i class="bil-legend-dot"></i> Variazioni registrate</span><span><i class="bil-legend-dot bil-estimate-dot"></i> Arancione: include stime</span>':'<span><i class="bil-legend-dot"></i> Snapshot</span><span><i class="bil-legend-dot bil-estimate-dot"></i> Stima dai dati BIL</span>';
  const values=series.map((r,i)=>isDelta?(r.value!=null&&series[i-1]?.value!=null?r.value-series[i-1].value:null):r.value);
  const estimates=series.map((r,i)=>r.estimated||(isDelta&&series[i-1]?.estimated));
  opt.plugins.tooltip.callbacks.label=c=> (estimates[c.dataIndex]?'Stima · ':'')+eur(c.parsed.y);
- chart('wealthAnalysis',el,{type:isDelta?'bar':'line',data:{labels:series.map(r=>label(r.month)),datasets:[{
- label:isDelta?'Variazione mensile':'Patrimonio netto',data:values,borderColor:colors[0],pointBackgroundColor:estimates.map(e=>e?colors[2]:colors[0]),pointStyle:estimates.map(e=>e?'triangle':'circle'),pointRadius:4,spanGaps:false,backgroundColor:values.map((v,i)=>estimates[i]?colors[2]:v<0?colors[4]:colors[1]),borderWidth:2,segment:isDelta?undefined:{borderDash:ctx=>estimates[ctx.p0DataIndex]||estimates[ctx.p1DataIndex]?[5,4]:undefined},borderRadius:5}]},options:opt});
+ chart('wealthAnalysis',el,{type:isDelta?'bar':'line',data:{bilDrill:{kind:'wealth',periods:series.map(r=>r.month)},labels:series.map(r=>label(r.month)),datasets:[{
+ label:isDelta?'Variazione mensile':'Patrimonio netto',data:values,borderColor:colors[0],pointBackgroundColor:estimates.map(e=>e?colors[2]:colors[0]),pointStyle:estimates.map(e=>e?'circle':'circle'),pointRadius:4,spanGaps:false,backgroundColor:values.map((v,i)=>estimates[i]?colors[2]:v<0?colors[4]:colors[1]),borderWidth:2,segment:isDelta?undefined:{borderDash:ctx=>estimates[ctx.p0DataIndex]||estimates[ctx.p1DataIndex]?[5,4]:undefined},borderRadius:5}]},options:opt});
 }
 function costOn(groups,date){
  return groups.flatMap(g=>g.lots).filter(x=>x.date&&x.date<=date).reduce((s,x)=>s+(Number(x.shares)||0)*(Number(x.buyPrice)||0),0);
@@ -167,7 +167,7 @@ renderPacHistory=function(slot,groups,owner){
   datasets.splice(0,datasets.length,bar('Differenza % sul costo',series.map(r=>r.returnRatio)));
   opt.scales.y.ticks.callback=pct;opt.plugins.tooltip.callbacks.label=c=>'Differenza sul costo: '+pct(c.parsed.y);
  }
- chart(chartKey,host.querySelector('canvas'),{type:'bar',data:{labels:series.map(r=>label(r.month)),datasets},options:opt});
+ chart(chartKey,host.querySelector('canvas'),{type:'bar',data:{bilDrill:{kind:'pac',periods:series.map(r=>r.month),key:slot==='detail'?groups[0]?.key:null,percent:pref.mode==='ratio'},labels:series.map(r=>label(r.month)),datasets},options:opt});
 };
 function portfolioFacts(groups,now=today()){
  const total=sum(groups,'value'),cost=sum(groups,'cost');
@@ -196,7 +196,7 @@ function renderPortfolioDashboard(owner){
  bars(rows,f.total>0?f.total:0,true)+'<div class="bd-insights"><h3>Spunti di analisi</h3><ul>'+notes.map(n=>'<li>'+escapeHTML(n)+'</li>').join('')+'</ul><p class="bd-note">Indicatori automatici sui dati registrati, non raccomandazioni di acquisto o vendita.</p></div>';
  const open=i=>{if(rows[i])openInvestmentDetail(encodeURIComponent(rows[i].key))};
  host.querySelectorAll('[data-bd-index]').forEach(b=>b.onclick=()=>open(Number(b.dataset.bdIndex)));
- if(rows.length)chart('bdAllocation',host.querySelector('canvas'),{type:'doughnut',data:{labels:rows.map(r=>r.label),datasets:[{data:rows.map(r=>r.value),backgroundColor:rows.map((_,i)=>colors[i%colors.length]),borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+eur(c.raw)+' · '+pct(c.raw/f.total)}}},onClick:(_,p)=>p.length&&open(p[0].index)}});
+ if(rows.length)chart('bdAllocation',host.querySelector('canvas'),{type:'doughnut',data:{bilDrill:{kind:'allocation',keys:rows.map(r=>r.key)},labels:rows.map(r=>r.label),datasets:[{data:rows.map(r=>r.value),backgroundColor:rows.map((_,i)=>colors[i%colors.length]),borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.label+': '+eur(c.raw)+' · '+pct(c.raw/f.total)}}},onClick:(_,p)=>p.length&&open(p[0].index)}});
 }
 function compareDiagram(){
  const host=$('wealth-compare-result'),owner=secureOwner();if(!host||!owner)return;
@@ -207,7 +207,7 @@ function compareDiagram(){
  if(!from||!to||from.value==null||to.value==null)return;
  const a=comparableWealthComponents(from,fields,common),b=comparableWealthComponents(to,fields,common);if(!a||!b)return;
  const div=document.createElement('div');div.className='bd-comparison';
- div.innerHTML='<h3>Contributo alla variazione</h3>'+bars(fields.map(([k,l,s])=>({label:l,value:(Number(b[k])-Number(a[k]))*s,signed:true})),0)+'<p class="bd-note">Le barre indicano variazioni delle componenti, non rendimenti. Debiti in diminuzione contribuiscono positivamente.</p>';
+ div.innerHTML='<h3>Contributo alla variazione</h3>'+bars(fields.map(([k,l,s])=>({label:l,value:(Number(b[k])-Number(a[k]))*s,signed:true})),0,true)+'<p class="bd-note">Le barre indicano variazioni delle componenti, non rendimenti. Debiti in diminuzione contribuiscono positivamente.</p>';
  host.append(div);
 }
 // Isolate enhancements so a chart-library error never prevents the underlying app from rendering.
@@ -221,12 +221,14 @@ renderPacProfile=after(renderPacProfile,renderPortfolioDashboard);
 renderProfile=after(renderProfile,()=>{
  const owner=secureOwner(),host=$('bd-profile-wealth');if(!owner||!host)return;
  const w=netWorthBreakdown(owner),parts=wealthParts(w),positive=parts.filter(p=>p.value>0),debt=parts.reduce((a,p)=>a+Math.max(0,-p.value),0),assets=sum(positive,'value');
- host.innerHTML=metrics([['Attività',eur(assets)],['Passività',eur(debt)],['Patrimonio netto',eur(w.net)]])+bars(parts.map(p=>({...p,signed:true})),0)+'<p class="bd-note">Il grafico a ciambella mostra solo attività positive; le passività sono riportate separatamente. Nessun fondo comune è contato nel patrimonio personale.</p>';
- chart('profileAssets',$('profileAssetsChart'),positive.length?{type:'doughnut',data:{labels:positive.map(p=>p.label),datasets:[{data:positive.map(p=>p.value),backgroundColor:positive.map((_,i)=>colors[i]),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{label:c=>c.label+': '+eur(c.raw)+' · '+pct(c.raw/assets)}}}}}:null);
+ host.innerHTML=metrics([['Attività',eur(assets)],['Passività',eur(debt)],['Patrimonio netto',eur(w.net)]])+bars(parts.map(p=>({...p,signed:true})),0,true)+'<p class="bd-note">Il grafico a ciambella mostra solo attività positive; le passività sono riportate separatamente. Nessun fondo comune è contato nel patrimonio personale.</p>';
+ chart('profileAssets',$('profileAssetsChart'),positive.length?{type:'doughnut',data:{bilDrill:{kind:'composition'},labels:positive.map(p=>p.label),datasets:[{data:positive.map(p=>p.value),backgroundColor:positive.map((_,i)=>colors[i]),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{label:c=>c.label+': '+eur(c.raw)+' · '+pct(c.raw/assets)}}}}}:null);
+ if(window.BILNav)BILNav.refresh();
 });
 const originalLogout=logout;
 logout=async function(...args){
  const result=await originalLogout.apply(this,args);
+ if(window.BILNav)BILNav.clear();
  for(const id of ['bd-home','bd-wealth','bd-wealth-explorer','bd-portfolio','bd-profile-wealth','profile-pac-history','investment-detail-history'])$(id)?.replaceChildren();
  for(const id of ['bdHome','bdHomeCategories','bdAllocation','wealthAnalysis','profileInvestmentTrend','investmentDetail','profileAssets'])chart(id);
  return result;

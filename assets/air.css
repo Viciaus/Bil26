@@ -1,0 +1,155 @@
+/* BIL 2.0.2 — clean, open editorial surface, no card grid in Home. */
+html,html[data-theme="light"],html[data-bil-layout="overview"],html[data-bil-layout="overview"][data-theme="light"]{
+ --bg:#fff;--surface:#fff;--surface2:#f4f5f6;--text:#14212b;--muted:#5b6871;--line:#e5e8eb;--glass:rgba(255,255,255,.96);
+ --blue:#225ab8;--green:#087966;--red:#bd3654;--overview-bg:var(--bg);--overview-card:var(--surface);--overview-ink:var(--text);--overview-muted:var(--muted);--overview-line:var(--line);--overview-accent:#225ab8;--overview-tint:#edf3fb;--overview-positive:#087966;--overview-negative:#bd3654;
+ --air-chart:#087e72;--air-chart-grid:#e5e8eb;--air-chart-fill:rgba(13,144,126,.09);--air-chart-clear:rgba(13,144,126,0);--air-estimate:#b27626;
+}
+html[data-theme="dark"],html[data-bil-layout="overview"][data-theme="dark"]{
+ --bg:#10151b;--surface:#10151b;--surface2:#1d252d;--text:#f0f4f7;--muted:#b0bdc7;--line:#303a43;--glass:rgba(16,21,27,.95);--blue:#91b9ff;--green:#6ed6bb;--red:#ff92ab;--overview-accent:#91b9ff;--overview-tint:#1c304a;--overview-positive:#6ed6bb;--overview-negative:#ff92ab;
+ --air-chart:#6ed6bb;--air-chart-grid:#28353d;--air-chart-fill:rgba(110,214,187,.10);--air-chart-clear:rgba(110,214,187,0);--air-estimate:#e8b876;
+}
+@media(prefers-color-scheme:dark){html:not([data-theme="light"]),html[data-bil-layout="overview"]:not([data-theme="light"]){
+ --bg:#10151b;--surface:#10151b;--surface2:#1d252d;--text:#f0f4f7;--muted:#b0bdc7;--line:#303a43;--glass:rgba(16,21,27,.95);--blue:#91b9ff;--green:#6ed6bb;--red:#ff92ab;--overview-accent:#91b9ff;--overview-tint:#1c304a;--overview-positive:#6ed6bb;--overview-negative:#ff92ab;
+ --air-chart:#6ed6bb;--air-chart-grid:#28353d;--air-chart-fill:rgba(110,214,187,.10);--air-chart-clear:rgba(110,214,187,0);--air-estimate:#e8b876;
+}}
+html,body,#app{background:var(--bg)!important;color:var(--text)!important}
+.app{max-width:980px!important}
+.topbar{background:var(--glass)!important;border:0!important;box-shadow:none!important;padding-top:13px!important;padding-bottom:13px!important}
+.brand h1{letter-spacing:-.06em!important}.bil-mark-version{font-size:15px!important;color:var(--muted)!important}
+.lab-notice{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;margin:0 0 10px!important;padding:6px 0 10px!important;align-items:center}
+.lab-notice b{color:var(--muted)!important;font-size:12px!important;font-weight:650!important;letter-spacing:.025em}
+.lab-notice small{font-size:12px!important;display:inline!important}
+.lab-notice button{background:transparent!important;border-radius:0!important;min-height:36px!important;padding:5px 0 5px 12px!important;color:var(--overview-accent)!important;font-size:13px!important;white-space:nowrap}
+html[data-bil-layout="overview"] #view-home .dash-header{padding:15px 0 16px!important;margin:0!important}
+#view-home .dash-header h1{font-size:clamp(27px,6vw,35px)!important;color:var(--text)!important;font-weight:680!important;letter-spacing:-.055em!important}
+#view-home .dash-header .dash-date{color:var(--muted)!important;font-size:13px!important;max-width:120px!important}
+#view-home .bh-settings{background:transparent!important;border:0!important;width:40px!important;height:40px!important;box-shadow:none!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero{
+ background:transparent!important;color:var(--text)!important;border:none!important;border-radius:0!important;box-shadow:none!important;
+ padding:8px 0 15px!important;margin:0!important;
+}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero #v12-net-worth{
+ color:var(--text)!important;font-size:clamp(40px,9vw,58px)!important;line-height:1.05!important;letter-spacing:-.065em!important;font-weight:680!important;margin:5px 0 0!important
+}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero .v169-wealth-copy>span{color:var(--muted)!important;font-size:15px!important;font-weight:530!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero .v152-wealth-actions button,
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero .v169-privacy-eye{background:transparent!important;color:var(--muted)!important;border:0!important;box-shadow:none!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero .bh-wealth-history{padding:13px 0 2px!important}
+#view-home .v12-wealth-hero .bh-wealth-plot{height:clamp(134px,21vw,176px)!important;margin:6px 0 0!important}
+#view-home .v12-wealth-hero .bh-wealth-toolbar,#view-home .v12-wealth-hero .bh-wealth-read span{color:var(--muted)!important;font-size:13px!important}
+#view-home .v12-wealth-hero .bh-wealth-toolbar select{background:var(--surface2)!important;color:var(--text)!important;border:0!important;border-radius:8px!important;min-height:36px!important;font-size:14px!important;padding:6px 9px!important}
+#view-home .v12-wealth-hero .bh-wealth-note{color:var(--muted)!important;font-size:12px!important;line-height:1.4!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-split{border-top:1px solid var(--line)!important;margin-top:12px!important;padding:12px 0 1px!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-split span{font-size:14px!important;color:var(--muted)!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-split b{font-size:18px!important;color:var(--text)!important;font-weight:660!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero .bil-wealth-footer{border-top:0!important;padding:0!important;margin-top:3px!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero .bil-text-link{color:var(--overview-accent)!important;font-size:13px!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero #bil-home-wealth-change{color:var(--green)!important;font-size:13px!important}
+#view-home .v12-wealth-hero .bil-chart-navigation{color:var(--overview-accent)!important;margin:0 0 3px!important}
+#view-home .v12-wealth-hero .bil-chart-point{background:var(--surface2)!important;color:var(--text)!important}
+#view-home .bil-summary,#view-home #bh-module-list{gap:0!important}
+html[data-bil-layout="overview"] #view-home .bil-summary>.bil-surface,
+html[data-bil-layout="overview"] #view-home .bh-module,
+html[data-bil-layout="overview"] #view-home #bd-home{border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:20px 0!important;margin:0!important}
+#view-home .bil-section-head,#view-home .bh-head,#view-home .bd-head{margin-bottom:12px!important}
+#view-home .bil-section-head h2,#view-home .bh-head h2,#view-home .bd-head h2{font-size:21px!important;font-weight:685!important;letter-spacing:-.037em!important}
+#view-home .bil-month-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0!important;margin:6px 0 18px!important}
+#view-home .bil-month-grid>div{border:0!important;border-radius:0!important;background:transparent!important;padding:0 12px!important;box-shadow:none!important;text-align:left!important;min-width:0}
+#view-home .bil-month-grid>div:first-child{padding-left:0!important}
+#view-home .bil-month-grid>div+div{border-left:1px solid var(--line)!important}
+#view-home .bil-month-grid dt{font-size:13px!important;font-weight:500!important;color:var(--muted)!important;margin-bottom:5px!important}
+#view-home .bil-month-grid dd{font-size:clamp(17px,4.7vw,25px)!important;line-height:1.15!important;letter-spacing:-.055em!important;font-weight:680!important;white-space:nowrap!important}
+#view-home .air-kpi{font:inherit!important;letter-spacing:inherit!important;color:inherit!important;background:transparent!important;border:none!important;padding:0!important;text-align:left!important;min-height:32px}
+#view-home .air-kpi:hover{text-decoration:underline;text-underline-offset:4px}
+#view-home .bh-savings{padding:11px 0!important;margin:0!important;background:transparent!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important}
+#view-home .bh-savings b{font-size:20px!important;color:var(--green)!important}
+#view-home .bh-savings span,#view-home .bh-savings small{font-size:13px!important;line-height:1.4!important}
+#view-home .bil-budget{border:0!important;border-top:1px solid var(--line)!important;padding:12px 0 0!important;margin:0!important;background:transparent!important;border-radius:0!important}
+#view-home .bil-budget .bil-section-head{margin:0 0 5px!important}
+#view-home .bil-budget h3{font-size:14px!important;color:var(--text)!important}
+#view-home .bil-budget progress{height:7px!important}#view-home .bil-budget-copy{font-size:13px!important}
+#view-home .bil-monthly-link{margin-top:9px!important}
+#view-home #bh-forecast{padding:10px 0!important}
+.air-forecast summary{display:grid!important;grid-template-columns:1fr auto 16px;gap:10px;align-items:center;min-height:50px;cursor:pointer;list-style:none;color:var(--text)}
+.air-forecast summary::-webkit-details-marker{display:none}
+.air-forecast summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-left:2px}
+.air-forecast[open] summary::after{transform:rotate(225deg)}
+.air-forecast-title{font-size:15px;font-weight:660;display:block}
+.air-forecast-sub{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+.air-forecast-number{font-size:clamp(19px,5vw,27px);font-weight:680;letter-spacing:-.045em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.air-forecast-body{padding:6px 0 11px}
+#view-home .bh-forecast-detail{background:transparent!important;border:0!important;gap:7px 14px!important}
+#view-home .bh-forecast-detail>span{background:transparent!important;border:0!important;padding:5px 0!important}
+#view-home .bh-tasks{display:block!important;margin:0!important}
+#view-home .bil-inbox-action{background:transparent!important;border:0!important;border-top:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;padding:12px 0!important;color:var(--text)!important;font-size:14px!important;margin:0!important;width:100%!important}
+#view-home .bil-inbox-action[hidden]{display:none!important}
+#view-home .bh-customize:not([open]){display:none!important}
+#view-home .bh-customize{background:transparent!important;border:1px solid var(--line)!important;border-radius:10px!important;padding:8px 12px!important}
+#view-home .bd-metrics,#view-home .bh-two{gap:0!important;margin:10px 0 14px!important}
+#view-home .bd-metrics>div,#view-home .bh-two>div{background:transparent!important;border-radius:0!important;border:0!important;padding:4px 10px!important}
+#view-home .bd-metrics>div:first-child,#view-home .bh-two>div:first-child{padding-left:0!important}
+#view-home .bd-metrics>div+div,#view-home .bh-two>div+div{border-left:1px solid var(--line)!important}
+#view-home .bd-metrics strong,#view-home .bh-two b{font-size:clamp(17px,4vw,22px)!important}
+#view-home .bd-plot{height:clamp(200px,27vw,258px)!important}
+#view-home .bd-ring{height:178px!important}
+#view-home .bh-category-layout{gap:16px!important}
+#view-home .bd-bar{padding:5px 0!important;border-radius:0!important}
+#view-home .bd-track{height:6px!important;border-radius:6px!important}
+#view-home .bh-row,#view-home .bh-goal,#view-home .bh-insight,#view-home .bh-calendar-event{background:transparent!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;padding:12px 0!important;margin:0!important}
+#view-home .bh-row:last-child,#view-home .bh-goal:last-child,#view-home .bh-insight:last-child{border-bottom:0!important}
+#view-home .bh-row-icon{background:var(--surface2)!important;color:var(--muted)!important}
+#view-home .bh-invest-value{background:transparent!important;border:0!important;border-radius:0!important;padding:0!important}
+#view-home .bh-invest-value strong{font-size:30px!important;letter-spacing:-.045em!important;color:var(--text)!important}
+#view-home .bh-insight-list{gap:0!important}#view-home .bh-insight-dot{background:var(--air-chart)!important}
+#view-home .bh-week button{background:transparent!important;border:0!important;box-shadow:none!important}
+#view-home .bh-week button[aria-pressed=true]{background:var(--overview-tint)!important;color:var(--overview-accent)!important}
+#view-home .bil-upcoming-totals>div{background:transparent!important;border:0!important}
+#view-home .bil-home-detail-toggle{border:0!important;border-top:1px solid var(--line)!important;background:transparent!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:15px 0!important}
+#view-home .bil-chart-point{background:transparent!important;border-radius:0!important;border-bottom:1px solid var(--line)!important}
+#view-home .bd-select select{background:var(--surface2)!important;border:0!important}
+.dock{background:var(--glass)!important;border-color:var(--line)!important;box-shadow:0 3px 18px rgba(24,39,54,.08)!important}
+.dock button.fab{background:#245ab9!important;box-shadow:0 3px 12px rgba(36,90,185,.22)!important}
+@media(min-width:700px){
+ #bh-module-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:0 28px!important}
+ #bd-home{grid-column:1/-1!important}#bh-module-list>[data-bh-module="agenda"]{grid-column:auto!important}
+ #view-home .bd-plot{height:250px!important}
+}
+@media(max-width:420px){
+ #view-home .bil-month-grid>div{padding:0 8px!important}#view-home .bil-month-grid>div:first-child{padding-left:0!important}
+ #view-home .bil-month-grid dd{font-size:clamp(15px,4.6vw,19px)!important}
+ .lab-notice small{display:block!important;font-size:11px!important}
+ #view-home .bh-wealth-history{padding-top:9px!important}
+}
+/* Remove repeated controls on the primary chart: the point list remains keyboard accessible. */
+#view-home .v12-wealth-hero .bh-wealth-read{display:none!important}
+#view-home .v12-wealth-hero .bh-wealth-note{margin:2px 0 0!important}
+#view-home .v12-wealth-hero .bh-wealth-history .bil-chart-navigation summary{padding:4px 0!important;min-height:28px!important}
+#view-home .v12-wealth-hero .v169-wealth-copy>span{opacity:1!important}
+#view-home .dash-date{opacity:1!important}
+@media(min-width:900px){
+ html[data-bil-layout="overview"] #app>main{width:100%!important;max-width:900px!important;margin:0 auto!important}
+ html[data-bil-layout="overview"] #view-home.active{display:grid!important;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:34px;row-gap:0;align-items:start}
+ html[data-bil-layout="overview"] #view-home>*{grid-column:1/-1}
+ html[data-bil-layout="overview"] #view-home .bil-summary:not([hidden]){display:contents!important}
+ html[data-bil-layout="overview"] #view-home .v12-wealth-hero{grid-column:1!important;grid-row:2/span 3;align-self:stretch;border-right:1px solid var(--line)!important;padding:8px 28px 12px 0!important}
+ html[data-bil-layout="overview"] #view-home .bil-summary>.bil-surface:first-child{grid-column:2;grid-row:2;border-top:0!important;padding-top:8px!important}
+ html[data-bil-layout="overview"] #view-home #bh-forecast{grid-column:2;grid-row:3}
+ html[data-bil-layout="overview"] #view-home .bh-tasks{grid-column:2;grid-row:4}
+ html[data-bil-layout="overview"] #view-home .bh-customize{grid-column:1/-1;margin-top:16px!important}
+ html[data-bil-layout="overview"] #view-home #bh-module-list{grid-column:1/-1;margin-top:22px!important}
+ #view-home .bil-month-grid dd{font-size:clamp(17px,1.7vw,22px)!important}
+ #view-home .bil-month-grid>div{padding:0 9px!important}
+ #view-home .v12-wealth-hero .bh-wealth-plot{height:170px!important}
+}
+
+/* Production patrimonio subnavigation and read-only drill-down. */
+.bil-wealth-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:var(--surface2);padding:4px;border-radius:12px;margin:12px 0 18px}
+.bil-wealth-nav button{font:inherit;font-size:13px;font-weight:650;min-height:43px;color:var(--muted);border:0;background:transparent;border-radius:9px;padding:6px 3px}
+.bil-wealth-nav button[aria-pressed=true]{background:var(--surface);color:var(--overview-accent);box-shadow:0 1px 4px #14212b15}
+[data-bil-wealth-tab][hidden],#bil-snapshot-focus[hidden],#bil-pac-drill[hidden]{display:none!important}
+.bil-drill-row{display:flex;width:100%;min-height:45px;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0;background:transparent;color:var(--text);padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.bil-drill-row strong{white-space:nowrap;font-weight:650;font-size:15px}
+.bil-drill-focus{padding:15px 0;margin:0 0 14px;border-bottom:1px solid var(--line);scroll-margin-top:85px}
+.bil-drill-focus h3{margin:0 0 7px}.bil-drill-value{font-size:30px;letter-spacing:-.04em}
+.bil-drill-focus dl{display:grid;grid-template-columns:1fr auto;gap:7px 14px;font-size:14px}.bil-drill-focus dd{margin:0;font-weight:650}
+#bil-pac-drill,.bil-pac-drill,.bil-goal-drill,.bil-auto-drill,#bil-liquid-accounts,#profile-debt-list,#profile-deposit-list{scroll-margin-top:85px}

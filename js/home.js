@@ -8,10 +8,10 @@ const signed=n=>(n>0?'+':'')+currency(n);
 const percent=n=>new Intl.NumberFormat('it-IT',{style:'percent',maximumFractionDigits:1}).format(n);
 const shortMonth=k=>monthLabel(k,true)+' '+k.slice(2,4);
 const modules=[['insights','BIL Intelligence'],['charts','Analisi delle spese'],['agenda','Calendario'],['investments','Investimenti'],['goals','Obiettivi'],['recent','Ultimi movimenti']];
-const basePrefs=()=>({order:modules.map(x=>x[0]),hidden:[]});
+const basePrefs=()=>({order:['charts','recent','agenda','investments','goals','insights'],hidden:[]});
 let prefs=basePrefs(),prefsOwner=null,wealthOwner=null,wealthRange=12,wealthPick='',calendarPick='';
 function normalizePrefs(raw){
- const valid=modules.map(x=>x[0]),order=[...new Set((Array.isArray(raw?.order)?raw.order:[]).filter(x=>valid.includes(x)))];
+ const valid=basePrefs().order,order=[...new Set((Array.isArray(raw?.order)?raw.order:[]).filter(x=>valid.includes(x)))];
  return {order:[...order,...valid.filter(x=>!order.includes(x))],hidden:[...new Set((Array.isArray(raw?.hidden)?raw.hidden:[]).filter(x=>valid.includes(x)))]};
 }
 function prefsKey(owner){return 'bil.home.sections.'+owner}
@@ -42,8 +42,8 @@ function renderWealth(owner){
  if(wealthOwner!==owner){wealthOwner=owner;wealthRange=12;wealthPick=''}
  const series=pointsForWealth(owner,wealthRange),known=series.filter(r=>r.value!=null&&Number.isFinite(r.value));
  if(!known.some(r=>r.month===wealthPick))wealthPick=known.at(-1)?.month||'';
- host.innerHTML='<div class="bh-wealth-toolbar"><span>Storico mensile</span><select aria-label="Periodo del patrimonio">'+[6,12,24].map(n=>'<option value="'+n+'" '+(n===wealthRange?'selected':'')+'>'+n+' mesi</option>').join('')+'</select></div>'+
- (known.length?'<div class="bh-wealth-plot bd-sensitive"><canvas role="img" aria-label="Andamento del patrimonio, valori disponibili anche nella selezione mese"></canvas></div><div class="bh-wealth-toolbar bh-wealth-read"><select aria-label="Mese della rilevazione">'+known.map(r=>'<option value="'+r.month+'" '+(r.month===wealthPick?'selected':'')+'>'+shortMonth(r.month)+'</option>').join('')+'</select><span id="bh-wealth-point"></span></div><p class="bh-wealth-note">Cerchi: snapshot · triangoli: stime. I mesi mancanti non sono interpolati.</p>':'<p class="bh-wealth-note">Lo storico apparirà quando saranno disponibili snapshot mensili.</p>');
+ host.innerHTML='<div class="bh-wealth-toolbar"><span>Andamento del patrimonio</span><select aria-label="Periodo del patrimonio">'+[6,12,24].map(n=>'<option value="'+n+'" '+(n===wealthRange?'selected':'')+'>'+n+' mesi</option>').join('')+'</select></div>'+
+ (known.length?'<div class="bh-wealth-plot bd-sensitive"><canvas role="img" aria-label="Andamento del patrimonio, valori disponibili anche nella selezione mese"></canvas></div><div class="bh-wealth-toolbar bh-wealth-read"><select aria-label="Mese della rilevazione">'+known.map(r=>'<option value="'+r.month+'" '+(r.month===wealthPick?'selected':'')+'>'+shortMonth(r.month)+'</option>').join('')+'</select><span id="bh-wealth-point"></span></div><p class="bh-wealth-note">Tocca un punto per il dettaglio. Arancio: stime.</p>':'<p class="bh-wealth-note">Lo storico apparirà quando saranno disponibili snapshot mensili.</p>');
  const sels=host.querySelectorAll('select');sels[0].onchange=e=>{wealthRange=Number(e.target.value);renderWealth(owner)};
  if(!known.length)return;
  const pick=k=>{
@@ -53,8 +53,9 @@ function renderWealth(owner){
  sels[1].onchange=e=>pick(e.target.value);pick(wealthPick);
  if(!window.Chart)return;
  const c=host.querySelector('canvas');
- const gradient=c.getContext('2d').createLinearGradient(0,0,0,120);gradient.addColorStop(0,'rgba(147,222,194,.27)');gradient.addColorStop(1,'rgba(147,222,194,0)');
- charts.bhWealth=new Chart(c,{type:'line',data:{labels:series.map(r=>shortMonth(r.month)),datasets:[{data:series.map(r=>r.value),borderColor:'#9bdcc3',backgroundColor:gradient,fill:true,borderWidth:2,tension:.16,spanGaps:false,pointRadius:series.map(r=>r.estimated?4:3),pointStyle:series.map(r=>r.estimated?'triangle':'circle'),pointBackgroundColor:series.map(r=>r.estimated?'#ffc17c':'#9bdcc3'),segment:{borderDash:ctx=>series[ctx.p0DataIndex].estimated||series[ctx.p1DataIndex].estimated?[5,4]:undefined}}]},options:{responsive:true,maintainAspectRatio:false,animation:matchMedia('(prefers-reduced-motion: reduce)').matches?false:{duration:240},interaction:{mode:'nearest',intersect:false},onClick:(_,p)=>{if(p.length&&series[p[0].index]?.value!=null)pick(series[p[0].index].month)},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>currency(c.parsed.y)+' · '+(series[c.dataIndex].estimated?'Stima':'Snapshot')}}},scales:{x:{grid:{display:false},ticks:{color:'#c5d4df',font:{size:10},maxTicksLimit:5,maxRotation:0}},y:{display:false}}}});
+ const css=getComputedStyle(document.documentElement),color=css.getPropertyValue('--air-chart').trim()||'#087e72',muted=css.getPropertyValue('--muted').trim()||'#5b6871',grid=css.getPropertyValue('--air-chart-grid').trim()||'#e5e8eb',estimate=css.getPropertyValue('--air-estimate').trim()||'#b27626';
+ const gradient=c.getContext('2d').createLinearGradient(0,0,0,120);gradient.addColorStop(0,css.getPropertyValue('--air-chart-fill').trim()||'rgba(13,144,126,.09)');gradient.addColorStop(1,css.getPropertyValue('--air-chart-clear').trim()||'rgba(13,144,126,0)');
+ charts.bhWealth=new Chart(c,{type:'line',data:{bilDrill:{kind:"wealth",periods:series.map(r=>r.month)},labels:series.map(r=>shortMonth(r.month)),datasets:[{data:series.map(r=>r.value),borderColor:color,backgroundColor:gradient,fill:true,borderWidth:2,tension:.16,spanGaps:false,pointRadius:series.map(r=>r.estimated?4:3),pointStyle:series.map(r=>r.estimated?'circle':'circle'),pointBackgroundColor:series.map(r=>r.estimated?estimate:color),segment:{borderDash:ctx=>series[ctx.p0DataIndex].estimated||series[ctx.p1DataIndex].estimated?[5,4]:undefined}}]},options:{responsive:true,maintainAspectRatio:false,animation:matchMedia('(prefers-reduced-motion: reduce)').matches?false:{duration:240},interaction:{mode:'nearest',intersect:false},onClick:(_,p)=>{if(p.length&&series[p[0].index]?.value!=null)pick(series[p[0].index].month)},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>currency(c.parsed.y)+' · '+(series[c.dataIndex].estimated?'Stima':'Snapshot')}}},scales:{x:{grid:{display:false},ticks:{color:muted,font:{size:10},maxTicksLimit:5,maxRotation:0}},y:{display:true,grid:{color:grid},ticks:{color:muted,font:{size:11},maxTicksLimit:4,callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',maximumFractionDigits:1}).format(v)+' €'}}}}});
 }
 function forecastMargin(p){
  if(!(p.expectedIncome>0))return null;
@@ -64,9 +65,9 @@ function renderMonth(owner){
  const k=monthKey(),p=personalSavingPotential(owner,k),s=personalSavedForMonth(owner,k),forecast=forecastMargin(p);
  $('bh-month-title').textContent=monthLabel(k);
  $('bh-savings').innerHTML='<div><span>Risparmio effettivo</span><b>'+currency(s.total)+'</b><small>ETF '+currency(s.etf)+' · obiettivi '+currency(s.goals)+' · depositi '+currency(s.deposits)+'</small></div><button type="button" onclick="go(\'profile\')" class="bil-text-link">Dettagli <i data-lucide="chevron-right"></i></button>';
- $('bh-forecast').innerHTML=head('Margine a fine mese','Stima dopo impegni, accantonamenti e margine prudenziale',"go('analytics')", 'Analisi')+
- '<strong class="bh-forecast-value '+(forecast!=null&&forecast<0?'bh-negative':'')+'">'+(forecast==null?'—':currency(forecast))+'</strong>'+
- (forecast==null?'<p class="bh-note">Registra le entrate per ottenere una previsione.</p>':'<div class="bh-forecast-detail"><span>Entrate '+(p.income>0?'registrate':'stimate')+' <b>'+currency(p.expectedIncome)+'</b></span><span>Spese previste <b>'+currency(p.predictedExpenses)+'</b></span><span>Accantonato <b>'+currency(p.already)+'</b></span><span>Margine prudenziale <b>'+currency(p.safety)+'</b></span></div><p class="bh-note">Calcolo di riferimento, non saldo del conto. Le spese future possono variare.</p>');
+ const forecastHost=$('bh-forecast'),wasOpen=forecastHost.querySelector('details')?.open;
+ forecastHost.innerHTML='<details class="air-forecast" '+(wasOpen?'open':'')+'><summary><span><span class="air-forecast-title">Margine a fine mese</span><span class="air-forecast-sub">Stima dopo tutti gli impegni</span></span><strong class="air-forecast-number '+(forecast!=null&&forecast<0?'bh-negative':'')+'">'+(forecast==null?'—':currency(forecast))+'</strong></summary><div class="air-forecast-body">'+
+ (forecast==null?'<p class="bh-note">Registra le entrate per ottenere una previsione.</p>':'<div class="bh-forecast-detail"><span>Entrate '+(p.income>0?'registrate':'stimate')+' <b>'+currency(p.expectedIncome)+'</b></span><span>Spese previste <b>'+currency(p.predictedExpenses)+'</b></span><span>Accantonato <b>'+currency(p.already)+'</b></span><span>Margine prudenziale <b>'+currency(p.safety)+'</b></span></div><p class="bh-note">Calcolo di riferimento, non saldo del conto. Le spese future possono variare.</p>')+'<button type="button" class="bil-text-link" onclick="go(\'analytics\')">Analisi completa</button></div></details>';
 }
 function homeRecentRows(owner){
  return normalizedTransactions().filter(t=>{
@@ -86,7 +87,7 @@ function portfolioSummary(owner){
  const groups=groupInvestments((state.investimenti||[]).filter(x=>x.partner===owner)),value=groups.reduce((s,g)=>s+g.value,0),cost=groups.reduce((s,g)=>s+g.cost,0),quoted=groups.filter(pacQuote),sameDate=groups.length>0&&quoted.length===groups.length&&new Set(quoted.map(g=>pacQuote(g).asOf)).size===1&&quoted.every(g=>g.lots.every(l=>l.date&&l.date<=pacQuote(g).asOf));
  return {groups,value,cost,quoted,sameDate,gap:sameDate?value-cost:null};
 }
-function openInvestmentsHome(){go('profile');const btn=document.querySelector('.profile-segments button:last-child');if(btn)setProfileSegment('wealth',btn)}
+function openInvestmentsHome(){go('profile');const btn=document.querySelector('.profile-segments button:last-child');if(btn)setProfileSegment('wealth',btn);if(window.BILNav)BILNav.wealthTab('etf')}
 window.openInvestmentsHome=openInvestmentsHome;
 function renderInvestments(owner){
  const f=portfolioSummary(owner),s=personalSavedForMonth(owner,monthKey()),host=$('bh-investments');
