@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.20';
+const APP_VERSION='21.8.21';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -373,6 +373,11 @@ function canonicalLedger(){
   (state.fondoViaggi||[]).forEach(x=>rows.push(ledgerEntry(LEDGER_KINDS.GOAL_TRANSFER,'fondoViaggi',x,{household:true,title:'Fondo Viaggi'})));
   (state.customPockets||[]).forEach((p,pi)=>(p.deposits||[]).forEach(x=>rows.push(ledgerEntry(LEDGER_KINDS.GOAL_TRANSFER,'customGoal',x,{household:true,title:p.name||'Obiettivo',meta:{goalIndex:pi}}))));
   (state.depositSavings||[]).forEach(x=>rows.push(ledgerEntry(LEDGER_KINDS.TRANSFER,'depositSavings',x,{title:'Versamento conto deposito'})));
+  for(const deposit of state.contiDeposito||[]){
+    for(const entry of depositTopUps(deposit)){
+      rows.push(ledgerEntry(LEDGER_KINDS.TRANSFER,'depositSavings',{...entry,partner:deposit.partner},{title:'Versamento conto deposito',meta:{depositId:deposit.id}}));
+    }
+  }
   (state.investimenti||[]).forEach(x=>{
     const amount=(+x.shares||0)*(+x.buyPrice||0);
     rows.push(ledgerEntry(LEDGER_KINDS.INVESTMENT_PURCHASE,'investimenti',x,{date:x.date||x.buyDate||x.openDate||'',amount,title:x.name||x.ticker||x.isin||'Investimento'}));
@@ -1306,7 +1311,8 @@ async function captureCommonSnapshotBackend(){
   }catch(err){console.warn('Snapshot comune non salvato',err)}
 }
 
-async function save(){
+async function save(dataToSave=state,applySaved=null){
+  const activeState=state, activeUser=window.__currentUserId;
   invalidateBILDataCache();
   setSync('Salvataggio…');
   if(storageMode!=='v59'){
@@ -1315,13 +1321,15 @@ async function save(){
     return;
   }
   try{
-    const {data,error}=await sb.rpc('bil_v59_sync',{p_expected_version:remoteVersion,p_data:state});
+    const {data,error}=await sb.rpc('bil_v59_sync',{p_expected_version:remoteVersion,p_data:dataToSave});
+    if(applySaved&&(state!==activeState||window.__currentUserId!==activeUser))return false;
     if(error)throw error;
     if(data?.conflict){
       toast('Dati comuni aggiornati dall’altro profilo: ricarico la versione più recente.');
       await load();return 'conflict';
     }
     remoteVersion=Number(data?.version||remoteVersion+1);
+    if(applySaved){applySaved();invalidateBILDataCache()}
     setSync('Sincronizzato');
     await captureCommonSnapshotBackend();
     return true;
@@ -4007,15 +4015,25 @@ function personalEtfSavingsForMonth(name,k){
   return (state.investimenti||[]).filter(x=>x.partner===name&&String(x.date||'').startsWith(k))
     .reduce((a,x)=>a+(+x.shares||0)*(+x.buyPrice||0),0);
 }
+function depositTopUps(deposit){
+  return Array.isArray(deposit.topUps)?deposit.topUps:[];
+}
+
 function personalDepositSavingsForMonth(name,k){
-  const tracked=(state.depositSavings||[]).filter(x=>x.partner===name&&String(x.date||'').startsWith(k));
-  const trackedIds=new Set((state.depositSavings||[]).map(x=>String(x.depositId||'')));
-  const explicit=tracked.reduce((a,x)=>a+(+x.amount||0),0);
-  // Compatibility for deposits created before v7.6: opening balance counts in its opening month
-  // only when that deposit has no tracked saving movement.
-  const legacy=(state.contiDeposito||[]).filter(x=>x.partner===name&&!trackedIds.has(String(x.id||''))&&String(x.openDate||x.date||'').startsWith(k))
-    .reduce((a,x)=>a+(+x.amount||0),0);
-  return explicit+legacy;
+  const legacyEvents=(state.depositSavings||[]).filter(event=>event.partner===name);
+  const legacyTracked=new Set(legacyEvents.map(event=>String(event.depositId||'')));
+  let sum=legacyEvents.filter(event=>String(event.date||'').startsWith(k))
+    .reduce((total,event)=>total+(+event.amount||0),0);
+  for(const deposit of (state.contiDeposito||[]).filter(row=>row.partner===name)){
+    const topUps=depositTopUps(deposit);
+    sum+=topUps.filter(event=>event.date.startsWith(k)).reduce((total,event)=>total+event.amount,0);
+    if(String(deposit.openDate||deposit.date||'').startsWith(k)&&
+      (deposit.topUpOpeningAmount!=null||!legacyTracked.has(String(deposit.id)))){
+      // Preserve the opening value used for older deposits. Later top-ups have their own dates.
+      sum+=deposit.topUpOpeningAmount??(+deposit.amount||0);
+    }
+  }
+  return sum;
 }
 function personalSavedForMonth(name,k){
   const etf=personalEtfSavingsForMonth(name,k),goals=personalGoalSavingsForMonth(name,k),deposits=personalDepositSavingsForMonth(name,k);
@@ -4120,7 +4138,90 @@ async function saveInvestmentEdit(e){
 }
 
 
-function depositRow(x){const amount=+x.amount||0,rate=+x.rate||0,start=x.date||x.openDate,maturity=x.maturity;let days=0;if(start&&maturity)days=Math.max(0,Math.round((new Date(maturity+'T12:00')-new Date(start+'T12:00'))/86400000));const gross=amount*(rate/100)*(days?days/365:1);const until=maturity?Math.ceil((new Date(maturity+'T12:00')-new Date())/86400000):null;return `<button class="deposit-card tap-row" style="width:100%;background:transparent;text-align:left" onclick="openDepositEdit('${x.id}')"><div class="deposit-icon"><i data-lucide="landmark"></i></div><div class="deposit-main"><b>${escapeHTML(x.name||x.bank||'Conto deposito')}</b><small>${escapeHTML(x.bank||'')}${rate?` · ${rate.toFixed(2)}% lordo`:''}${maturity?` · scadenza ${dateIT(maturity)}`:''}</small>${rate?`<div class="deposit-interest">Interesse lordo stimato ${eur(gross)}${until!=null?` · ${until>0?until+' giorni':'scaduto'}`:''}</div>`:''}</div><div class="deposit-amount">${eur(amount)}</div></button>`}
+function depositRow(x){const amount=+x.amount||0,rate=+x.rate||0,start=x.date||x.openDate,maturity=x.maturity;let days=0;if(start&&maturity)days=Math.max(0,Math.round((new Date(maturity+'T12:00')-new Date(start+'T12:00'))/86400000));const gross=amount*(rate/100)*(days?days/365:1);const until=maturity?Math.ceil((new Date(maturity+'T12:00')-new Date())/86400000):null;return `<button class="deposit-card tap-row" style="width:100%;background:transparent;text-align:left" onclick="openDepositFromList(this.dataset.depositId)" data-deposit-id="${escapeHTML(x.id)}"><div class="deposit-icon"><i data-lucide="landmark"></i></div><div class="deposit-main"><b>${escapeHTML(x.name||x.bank||'Conto deposito')}</b><small>${escapeHTML(x.bank||'')}${rate?` · ${rate.toFixed(2)}% lordo`:''}${maturity?` · scadenza ${dateIT(maturity)}`:' · Libero'}</small>${rate?`<div class="deposit-interest">Interesse lordo stimato ${eur(gross)}${until!=null?` · ${until>0?until+' giorni':'scaduto'}`:''}</div>`:''}</div><div class="deposit-amount">${eur(amount)}</div></button>`}
+let depositTopUpDraft=null;
+let depositTopUpSaving=false;
+
+function openDepositFromList(id){
+  const deposit=(state.contiDeposito||[]).find(row=>String(row.id)===String(id)&&row.partner===currentLoggedPartner());
+  if(!deposit)return;
+  if(deposit.maturity){openDepositEdit(id);return}
+  if(depositTopUpSaving)return;
+
+  depositTopUpDraft={depositId:String(id),userId:window.__currentUserId,id:uid()};
+  const form=document.getElementById('deposit-top-up-form');
+  form.reset();
+  const date=document.getElementById('deposit-top-up-date');
+  date.min=deposit.openDate||deposit.date||'';
+  date.max=date.value=today();
+  renderDepositTopUp(deposit);
+  openSheet('deposit-top-up-sheet');
+}
+
+function renderDepositTopUp(deposit){
+  document.getElementById('deposit-top-up-name').textContent=deposit.name||deposit.bank||'Conto deposito libero';
+  document.getElementById('deposit-top-up-balance').textContent=eur(deposit.amount);
+  const legacy=(state.depositSavings||[]).filter(event=>String(event.depositId)===String(deposit.id)&&event.partner===deposit.partner);
+  const events=[...legacy,...depositTopUps(deposit)].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  document.getElementById('deposit-top-up-history').innerHTML=events.length
+    ?events.map(event=>`<div class="bil-drill-row"><span>${event.kind==='apertura'?'Apertura':'Versamento'} · ${escapeHTML(dateIT(event.date))} ${escapeHTML(String(event.date||'').slice(0,4))}</span><strong>+${eur(event.amount)}</strong></div>`).join('')
+    :'<p class="bd-note">Nessun versamento registrato.</p>';
+}
+
+function editDepositFromTopUp(){
+  if(!depositTopUpSaving&&depositTopUpDraft)openDepositEdit(depositTopUpDraft.depositId);
+}
+
+async function saveDepositTopUp(event){
+  event.preventDefault();
+  const draft=depositTopUpDraft;
+  if(depositTopUpSaving||!draft||draft.userId!==window.__currentUserId)return;
+  const deposit=state.contiDeposito.find(row=>String(row.id)===draft.depositId&&row.partner===currentLoggedPartner());
+  if(!deposit||deposit.maturity){toast('Versamento disponibile solo sui depositi senza scadenza');return}
+
+  const amount=document.getElementById('deposit-top-up-amount').value;
+  const date=document.getElementById('deposit-top-up-date').value;
+  const amountCents=Math.round(Number(amount)*100);
+  const nextCents=Math.round(Number(deposit.amount)*100)+amountCents;
+  if(!/^\d+(?:\.\d{1,2})?$/.test(amount)||amountCents<=0||!Number.isSafeInteger(nextCents)){
+    toast('Inserisci un importo positivo, con al massimo due decimali');return;
+  }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today()||date<(deposit.openDate||deposit.date||'')){
+    toast('Scegli una data compresa tra l’apertura del deposito e oggi');return;
+  }
+
+  const topUps=depositTopUps(deposit);
+  if(topUps.some(entry=>entry.id===draft.id)){openDepositFromList(deposit.id);return}
+  const hasLegacyEvents=(state.depositSavings||[]).some(row=>
+    String(row.depositId)===draft.depositId&&row.partner===deposit.partner);
+  const updated={
+    ...deposit,
+    amount:nextCents/100,
+    topUpOpeningAmount:deposit.topUpOpeningAmount??(hasLegacyEvents?null:(+deposit.amount||0)),
+    topUps:[...topUps,{id:draft.id,date,amount:amountCents/100,kind:'versamento'}]
+  };
+  const submit=document.getElementById('deposit-top-up-submit');
+  depositTopUpSaving=true;
+  submit.disabled=true;
+  let saved=false;
+  try{
+    const next={...state,contiDeposito:state.contiDeposito.map(row=>row===deposit?updated:row)};
+    const result=await save(next,()=>{
+      state.contiDeposito=state.contiDeposito.map(row=>row===deposit?updated:row);
+    });
+    if(window.__currentUserId!==draft.userId)return;
+    const current=state.contiDeposito.find(row=>String(row.id)===draft.depositId&&row.partner===currentLoggedPartner());
+    saved=result===true||Boolean(current&&depositTopUps(current).some(entry=>entry.id===draft.id));
+  }finally{
+    depositTopUpSaving=false;
+    submit.disabled=false;
+  }
+  if(!saved)return;
+  if(isProfileViewActive())renderProfile(currentLoggedPartner());
+  if(document.getElementById('deposit-top-up-sheet').classList.contains('open'))openDepositFromList(deposit.id);
+  toast('Versamento registrato');
+}
+
 function openDepositAdd(){document.getElementById('deposit-edit-title').textContent='Nuovo conto deposito';document.getElementById('deposit-edit-id').value='';document.getElementById('deposit-edit-name').value='';document.getElementById('deposit-edit-bank').value='';document.getElementById('deposit-edit-amount').value='';document.getElementById('deposit-edit-rate').value='';document.getElementById('deposit-edit-date').value=today();document.getElementById('deposit-edit-maturity').value='';document.getElementById('deposit-edit-partner').value=currentLoggedPartner()||currentProfile||'Marina';document.getElementById('deposit-delete-btn').style.display='none';openSheet('deposit-edit-sheet')}
 function openDepositEdit(id){const x=state.contiDeposito.find(v=>String(v.id)===String(id));if(!x)return;document.getElementById('deposit-edit-title').textContent='Modifica conto deposito';document.getElementById('deposit-edit-id').value=x.id;document.getElementById('deposit-edit-name').value=x.name||'';document.getElementById('deposit-edit-bank').value=x.bank||'';document.getElementById('deposit-edit-amount').value=+x.amount||0;document.getElementById('deposit-edit-rate').value=x.rate??'';document.getElementById('deposit-edit-date').value=x.date||x.openDate||'';document.getElementById('deposit-edit-maturity').value=x.maturity||'';document.getElementById('deposit-edit-partner').value=x.partner||currentProfile;document.getElementById('deposit-delete-btn').style.display='block';openSheet('deposit-edit-sheet')}
 function saveDepositEdit(e){
