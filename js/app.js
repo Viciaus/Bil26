@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.25';
+const APP_VERSION='21.8.26';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -1540,7 +1540,128 @@ function inboxFingerprint(x){
   return JSON.stringify([x.accountId||'',String(x.currency||'EUR').toUpperCase(),normalizeMerchant(x.merchant||x.desc),amount,when]);
 }
 function inboxSourceLabel(src){
-  return src==='receipt'?'Scontrino':src==='shortcut'?'iPhone':src==='csv'?'Importazione':src==='openbanking'?'Revolut':src==='manual'?'Manuale':'Inbox';
+  return src==='receipt'?'Scontrino':src==='shortcut'?'iPhone':src==='applepay'?'Apple Pay':src==='csv'?'Importazione':src==='openbanking'?'Revolut':src==='manual'?'Manuale':'Inbox';
+}
+let applePayImporting=false, applePayManaging=false;
+async function importApplePay(){
+  const user=window.__currentUserId;
+  if(!user||!inboxBackendReady||applePayImporting||confirmingInbox)return null;
+  applePayImporting=true;
+  try{
+    const {data,error}=await sb.rpc('bil_apple_pay_pending');
+    if(error)throw error;
+    if(user!==window.__currentUserId||!data?.length)return null;
+    const batch=await addInboxItemsBatch(data.map(row=>({
+      id:'apple-'+row.id,providerId:row.id,source:'applepay',
+      merchant:row.merchant,amount:row.amount,currency:row.currency,date:row.occurred_on,scope:'personal'
+    })));
+    if(user!==window.__currentUserId)return null;
+    const accepted=new Set(inboxItems.filter(x=>x.source==='applepay').map(x=>x.providerId));
+    const ids=data.filter(row=>accepted.has(row.id)).map(row=>row.id);
+    if(ids.length){
+      const {error:ackError}=await sb.rpc('bil_apple_pay_ack',{p_ids:ids});
+      if(ackError)throw ackError;
+    }
+    return batch.added;
+  }finally{applePayImporting=false}
+}
+function setApplePayFeedback(message){
+  const host=document.getElementById('apple-pay-feedback');
+  if(host)host.textContent=message;
+}
+async function checkApplePayInbox(){
+  try{
+    const count=await importApplePay();
+    setApplePayFeedback(count?`Da verificare · ${count} ${count===1?'nuovo pagamento':'nuovi pagamenti'}`:'Nessun nuovo pagamento.');
+    if(count)openInbox();
+  }catch{setApplePayFeedback('Importazione non disponibile. Riprova tra poco.')}
+}
+function clearApplePayConfig(){
+  const config=document.getElementById('apple-pay-config');
+  if(!config)return;
+  config.value='';config.hidden=true;
+  document.getElementById('apple-pay-config-label').hidden=true;
+}
+function showApplePayStatus(active){
+  document.getElementById('apple-pay-status').textContent=active?'Collegamento attivo':'Configura';
+  document.getElementById('apple-pay-revoke').hidden=!active;
+}
+async function refreshApplePayStatus(){
+  const user=window.__currentUserId;
+  if(!user||applePayManaging)return;
+  const {data,error}=await sb.rpc('bil_apple_pay_manage',{p_action:'status'});
+  if(user!==window.__currentUserId)return;
+  if(error)setApplePayFeedback('Stato del collegamento non disponibile.');
+  else showApplePayStatus(data==='active');
+}
+async function manageApplePay(action){
+  const user=window.__currentUserId;
+  if(!user||applePayManaging)return;
+  const active=!document.getElementById('apple-pay-revoke').hidden;
+  if(action==='pair'&&active&&!window.confirm('Sostituire il codice del comando Apple Pay?'))return;
+  applePayManaging=true;
+  clearApplePayConfig();
+  try{
+    const {data,error}=await sb.rpc('bil_apple_pay_manage',{p_action:action});
+    if(error)throw error;
+    if(user!==window.__currentUserId)return;
+    const paired=action==='pair'&&/^[0-9a-f]{64}$/.test(data||'');
+    showApplePayStatus(paired);
+    if(paired){
+      const config=document.getElementById('apple-pay-config');
+      config.value=JSON.stringify({
+        url:SUPABASE_URL+'/rest/v1/rpc/bil_apple_pay_capture',
+        headers:{apikey:SUPABASE_PUBLISHABLE_KEY},
+        body:{p_token:data,p_event_id:'UUID',p_amount:'Importo',p_currency:'Valuta',p_merchant:'Esercente',p_date:'yyyy-MM-dd'}
+      },null,2);
+      config.hidden=false;
+      document.getElementById('apple-pay-config-label').hidden=false;
+      document.querySelector('#apple-pay-setup .apple-pay-guide').open=true;
+    }
+    setApplePayFeedback(paired?'Usa il codice solo nel tuo comando.':'Collegamento revocato.');
+  }catch{setApplePayFeedback('Impossibile aggiornare il collegamento.')}
+  finally{applePayManaging=false}
+}
+function possibleApplePayMatches(item,rows){
+  const otherSource=item.source==='applepay'?'openbanking':item.source==='openbanking'?'applepay':'';
+  const date=Date.parse(String(item.date||'').slice(0,10));
+  if(!otherSource||!Number.isFinite(date)||!(Number(item.amount)>0))return [];
+  const currency=row=>String(row.currency||'EUR').toUpperCase();
+  return rows.filter(other=>other.source===otherSource&&['pending','confirmed'].includes(other.status)&&
+    Number(item.amount)===Number(other.amount)&&currency(item)===currency(other)&&
+    Math.abs(date-Date.parse(String(other.date||'').slice(0,10)))<=86400000&&
+    other.distinctFrom!==item.id&&item.distinctFrom!==other.id);
+}
+function showApplePayMatches(item){
+  const matches=possibleApplePayMatches(item,inboxItems);
+  const host=document.getElementById('apple-pay-match');
+  host.hidden=!matches.length;
+  if(!matches.length)return;
+  const other=matches[0];
+  const canMerge=matches.length===1&&(other.status==='confirmed'||item.source==='applepay');
+  document.getElementById('apple-pay-merge').hidden=!canMerge;
+  document.getElementById('apple-pay-match-description').textContent=matches.length===1
+    ? `Possibile doppione · ${other.merchant} · ${dateIT(String(other.date).slice(0,10))} · ${displayInboxAmount(other)}`
+    : `Trovati ${matches.length} possibili doppioni con lo stesso importo. Controlla l’elenco e ignora le copie prima di confermare.`;
+  host.querySelector('button:last-child').hidden=matches.length!==1;
+}
+async function resolveApplePayMatch(distinct){
+  if(confirmingInbox)return;
+  const item=inboxItems.find(row=>row.id===inboxCurrentEditId&&row.status==='pending');
+  if(!item)return;
+  const matches=possibleApplePayMatches(item,inboxItems);
+  if(matches.length!==1)return;
+  const other=matches[0];
+  if(!distinct&&other.status!=='confirmed'&&item.source!=='applepay')return;
+  const previous={...item};
+  if(distinct)item.distinctFrom=other.id;
+  else Object.assign(item,{status:'ignored',ignoredAt:new Date().toISOString(),linkedInboxId:other.id});
+  try{
+    await saveInbox();
+    if(distinct)showApplePayMatches(item);else closeSheets();
+    renderInboxHome();renderInboxPanel();
+    toast(distinct?'Movimenti distinti':'Conservata una sola voce');
+  }catch{inboxItems=inboxItems.map(row=>row===item?previous:row);toast('Scelta non salvata')}
 }
 async function loadInbox(){
   inboxItems=[];inboxMerchantRules={};inboxBackendReady=false;inboxHouseholdId=null;
@@ -1731,6 +1852,10 @@ let confirmingInbox=false;
 async function confirmInboxItem(id,{quiet=false}={}){
   const x=inboxItems.find(v=>String(v.id)===String(id));
   if(!x||x.status!=='pending'||confirmingInbox)return false;
+  if(possibleApplePayMatches(x,inboxItems).length){
+    if(!quiet)openInboxEdit(id);
+    return false;
+  }
   if(foreignInboxCurrency(x)&&!inboxEuroAmount(x)){
     if(!quiet){openInboxEdit(id);toast('Inserisci l’importo effettivamente addebitato in euro');}
     return false;
@@ -1780,6 +1905,7 @@ function openInboxEdit(id){
   const item=inboxItems.find(v=>String(v.id)===String(id));if(!item)return;
   const x=inboxProposal(item);
   inboxCurrentEditId=x.id;
+  showApplePayMatches(item);
   document.getElementById('inbox-edit-id').value=x.id;
   document.getElementById('inbox-edit-merchant').value=x.merchant||'';
   const foreign=foreignInboxCurrency(x);
@@ -1909,6 +2035,7 @@ async function load(){
 
   await loadAutomationPrefs();
   await loadInbox();
+  await importApplePay().catch(()=>{});
   await loadInstallmentDebts();
   await loadGoalSettings();
   await loadRevolutSettings();
@@ -1987,6 +2114,7 @@ async function login(e){e.preventDefault();let b=document.getElementById('login-
   document.getElementById('auth').classList.remove('open');try{await load()}catch(err){document.getElementById('authmsg').textContent='BIL '+APP_VERSION+' · '+(err?.message||String(err));document.getElementById('auth').classList.add('open')}
 }
 async function logout(){
+  clearApplePayConfig();
   closeSheets();
   if(realtime)await sb.removeChannel(realtime);
   await sb.auth.signOut();
@@ -6305,8 +6433,9 @@ function inboxRowHTML(x,compact=false){
   const rec=v106FindRecurringForInbox(x),veh=v106VehicleForInbox(x);if(rec){x.category=rec.category||x.category;x.scope=rec.scope||x.scope}if(veh)x.category='Auto';
   const cat=x.category||inboxSuggestedCategory(x.merchant),scope=x.scope==='shared'?'Condivisa':'Personale',selected=inboxSelectedIds.has(String(x.id));
   const smartBadge=x.confidence==='known'?'<em class="inbox-smart-badge">Regola conosciuta</em>':'';
+  const applePayBadge=x.source==='applepay'?'<small class="v106-match">Apple Pay</small>':'';
   const match=rec?`<small class="v106-match">Corrisponde a ${escapeHTML(rec.name)} · ${v106RecurringStatus(rec,String(x.date||'').slice(0,7)).label}</small>`:veh?`<small class="v106-match">Auto · ${escapeHTML(veh.name)}${isFuelMerchant(x.merchant)?' · Carburante':''}</small>`:'';
-  return `<div class="inbox-row ${compact?'compact':''} ${selected?'selected':''}">${compact?'':`<label class="inbox-select"><input type="checkbox" ${selected?'checked':''} onchange="toggleInboxSelection('${escapeHTML(x.id)}',this.checked)"/><span></span></label>`}<button class="inbox-row-main" onclick="openInboxEdit('${escapeHTML(x.id)}')"><div class="inbox-source-icon"><i data-lucide="${x.source==='openbanking'?'landmark':'inbox'}"></i></div><div class="inbox-row-copy"><b>${escapeHTML(x.merchant||'Movimento')} ${smartBadge}</b><span>${escapeHTML(cat)} · ${scope} · ${dateIT(String(x.date||'').slice(0,10))}</span>${match}</div><div class="inbox-row-amount">${escapeHTML(displayInboxAmount(x))}</div></button>${compact?'':`<div class="inbox-row-actions"><button onclick="openInboxEdit('${escapeHTML(x.id)}')">Conferma</button><button onclick="openInboxEdit('${escapeHTML(x.id)}')">Modifica</button><button class="quiet-action" onclick="ignoreInboxItem('${escapeHTML(x.id)}')">Ignora</button></div>`}</div>`;
+  return `<div class="inbox-row ${compact?'compact':''} ${selected?'selected':''}">${compact?'':`<label class="inbox-select"><input type="checkbox" ${selected?'checked':''} onchange="toggleInboxSelection('${escapeHTML(x.id)}',this.checked)"/><span></span></label>`}<button class="inbox-row-main" onclick="openInboxEdit('${escapeHTML(x.id)}')"><div class="inbox-source-icon"><i data-lucide="${x.source==='openbanking'?'landmark':'inbox'}"></i></div><div class="inbox-row-copy"><b>${escapeHTML(x.merchant||'Movimento')} ${smartBadge}</b><span>${escapeHTML(cat)} · ${scope} · ${dateIT(String(x.date||'').slice(0,10))}</span>${applePayBadge}${match}</div><div class="inbox-row-amount">${escapeHTML(displayInboxAmount(x))}</div></button>${compact?'':`<div class="inbox-row-actions"><button onclick="openInboxEdit('${escapeHTML(x.id)}')">Conferma</button><button onclick="openInboxEdit('${escapeHTML(x.id)}')">Modifica</button><button class="quiet-action" onclick="ignoreInboxItem('${escapeHTML(x.id)}')">Ignora</button></div>`}</div>`;
 }
 function renderRecurringManager(){
  const host=document.getElementById('v105-recurring-list');if(!host)return;const k=monthKey();let html='<div class="v105-section-head"><h3>Impostate da te</h3><button onclick="editManualRecurring()">Aggiungi</button></div>';
@@ -6691,7 +6820,7 @@ renderInboxPanel=function(){
   try{lucide.createIcons()}catch(_){}
 };
 const v127BaseOpenInbox=openInbox;
-openInbox=function(){v127EnsureInboxChrome();v127BaseOpenInbox();refreshBankSyncStatus().catch(()=>{});};
+openInbox=function(){v127EnsureInboxChrome();v127BaseOpenInbox();importApplePay().catch(()=>{});refreshBankSyncStatus().catch(()=>{});};
 
 
 /* ===== BIL 12.8 · Movimenti & Accounting Audit ===== */

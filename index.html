@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.25" name="app-version"/>
+<meta content="21.8.26" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,7 +17,7 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.25" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.26" rel="manifest"/>
 <title>Bilancio</title>
 <!-- Keep the main layout in the document so it is available at first paint. -->
 <style id="bil-base-styles">
@@ -5338,12 +5338,12 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/panoramica.css?v=21.8.25" rel="stylesheet"/>
-<link href="assets/traguardi.css?v=21.8.25" rel="stylesheet"/>
-<link href="assets/dashboard.css?v=21.8.25" rel="stylesheet"/>
-<link href="assets/home.css?v=21.8.25" rel="stylesheet"/>
-<link href="assets/modern.css?v=21.8.25" rel="stylesheet"/>
-<link href="assets/air.css?v=21.8.25" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.26" rel="stylesheet"/>
+<link href="assets/traguardi.css?v=21.8.26" rel="stylesheet"/>
+<link href="assets/dashboard.css?v=21.8.26" rel="stylesheet"/>
+<link href="assets/home.css?v=21.8.26" rel="stylesheet"/>
+<link href="assets/modern.css?v=21.8.26" rel="stylesheet"/>
+<link href="assets/air.css?v=21.8.26" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -5898,6 +5898,29 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
   <div class="bank-sync-actions"><button id="bank-connect-btn" type="button" onclick="connectRevolut()">Collega</button><button id="bank-sync-btn" class="is-hidden" type="button" onclick="syncRevolut()">Sincronizza</button></div>
 </div>
 <div id="bank-sync-reconciliation" class="bank-sync-reconciliation" hidden></div>
+<details id="apple-pay-setup" class="apple-pay-setup" ontoggle="if(this.open)refreshApplePayStatus().catch(()=>{});else clearApplePayConfig()">
+  <summary><i data-lucide="smartphone"></i><strong>Apple Pay</strong><span id="apple-pay-status">Comandi Rapidi</span></summary>
+  <div class="apple-pay-body">
+    <p>I pagamenti della carta selezionata arrivano in «Da verificare».</p>
+    <div class="apple-pay-actions">
+      <button type="button" class="secondary" onclick="manageApplePay('pair')">Genera collegamento</button>
+      <button type="button" class="secondary" onclick="checkApplePayInbox()">Importa ora</button>
+      <button type="button" class="secondary" id="apple-pay-revoke" hidden onclick="manageApplePay('revoke')">Revoca</button>
+    </div>
+    <details class="apple-pay-guide">
+      <summary>Configura Comandi Rapidi</summary>
+      <ol>
+        <li>Su iPhone, crea un’automazione «Transazione», seleziona la carta e scegli «Esegui immediatamente» se disponibile.</li>
+        <li>Aggiungi «Ottieni contenuto dell’URL». Seleziona POST e corpo JSON. Usa l’URL e l’intestazione <code>apikey</code> dei parametri qui sotto.</li>
+        <li>Nel corpo, usa il codice <code>p_token</code> e assegna a <code>p_event_id</code> un UUID per pagamento. Collega l’importo numerico a <code>p_amount</code>, l’esercente a <code>p_merchant</code> e la data in formato <code>yyyy-MM-dd</code> a <code>p_date</code>. Per <code>p_currency</code> usa la valuta del pagamento. Imposta EUR solo per operazioni in euro.</li>
+        <li>Controlla la prima voce in «Da verificare» dopo un pagamento con la carta scelta.</li>
+      </ol>
+    </details>
+    <label for="apple-pay-config" id="apple-pay-config-label" hidden>Parametri privati del comando</label>
+    <textarea id="apple-pay-config" rows="8" readonly hidden spellcheck="false"></textarea>
+    <p id="apple-pay-feedback" role="status"></p>
+  </div>
+</details>
 <section class="v1620-salary-card" aria-label="Media stipendio">
 <div class="v1620-salary-head">
 <div>
@@ -6034,6 +6057,11 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <div class="field"><label>Destinazione</label><select id="inbox-edit-destination" onchange="refreshInboxDestination()"><option value="personal">Personale</option><option value="shared">Noi</option><option value="house">Casa</option><option value="auto">Auto</option></select></div><div class="field" id="inbox-edit-vehicle-field" style="display:none"><label>Auto</label><select id="inbox-edit-vehicle"></select></div>
 <div class="field"><label>Data</label><input id="inbox-edit-date" required type="date"/></div>
 <div class="inbox-edit-source" id="inbox-edit-source"></div>
+<div class="apple-pay-match" id="apple-pay-match" hidden>
+  <p id="apple-pay-match-description"></p>
+  <button type="button" class="secondary" id="apple-pay-merge" onclick="resolveApplePayMatch(false)">Tieni una sola voce</button>
+  <button type="button" class="secondary" onclick="resolveApplePayMatch(true)">Sono due spese distinte</button>
+</div>
 <button class="primary" type="submit">Salva e conferma</button>
 <button class="secondary" type="button" onclick="saveInboxEditOnly()">Salva per dopo</button>
 </form>
@@ -6453,7 +6481,7 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.25</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.26</em></div>
 </div></section>
 
 </div></div>
@@ -6478,10 +6506,10 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.25"></script>
-<script src="js/traguardi.js?v=21.8.25"></script>
-<script src="js/dashboard.js?v=21.8.25"></script>
-<script src="js/home.js?v=21.8.25"></script>
-<script src="js/chart-nav.js?v=21.8.25"></script>
+<script src="js/app.js?v=21.8.26"></script>
+<script src="js/traguardi.js?v=21.8.26"></script>
+<script src="js/dashboard.js?v=21.8.26"></script>
+<script src="js/home.js?v=21.8.26"></script>
+<script src="js/chart-nav.js?v=21.8.26"></script>
 </body>
 </html>

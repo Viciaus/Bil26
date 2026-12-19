@@ -418,3 +418,80 @@ html #view-profile #profile-overview .profile-wealth-hero {
   #view-profile .bank-sync-card {grid-template-columns:auto minmax(0,1fr)!important;align-items:start!important}
   #view-profile .bank-sync-actions {grid-column:2;display:flex;flex-wrap:wrap}
 }
+
+/* Apple Pay stays beside the bank connection in the private profile. */
+.apple-pay-setup {
+  margin:12px 0 22px;
+  border-block:1px solid var(--line);
+  padding:0;
+}
+.apple-pay-setup > summary {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:48px;
+  cursor:pointer;
+  list-style:none;
+}
+.apple-pay-setup > summary::-webkit-details-marker {display:none}
+.apple-pay-setup > summary::after {content:"›";font-size:22px;line-height:1;color:var(--muted)}
+.apple-pay-setup[open] > summary::after {transform:rotate(90deg)}
+.apple-pay-setup > summary svg {width:19px;height:19px;flex:none;color:var(--overview-accent)}
+#apple-pay-status {margin-inline-start:auto;color:var(--muted);font-size:.8125rem;white-space:nowrap}
+.apple-pay-body {padding:0 0 12px;color:var(--text);font-size:.875rem;line-height:1.55}
+.apple-pay-body p {margin:8px 0}
+.apple-pay-actions {display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.apple-pay-actions button,.apple-pay-match button {min-height:44px}
+.apple-pay-guide {padding:8px 0;border-top:1px solid var(--line)}
+.apple-pay-guide summary {font-weight:650;cursor:pointer}
+.apple-pay-guide ol {margin:8px 0;padding-inline-start:1.4em}
+.apple-pay-guide li + li {margin-top:8px}
+#apple-pay-config {
+  display:block;
+  width:100%;
+  margin:4px 0 8px;
+  padding:8px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  color:var(--text);
+  background:var(--surface2);
+  font-size:1rem;
+}
+#apple-pay-config[hidden],.apple-pay-match[hidden],.apple-pay-match button[hidden] {display:none!important}
+.apple-pay-match {
+  padding:12px;
+  margin:8px 0;
+  background:var(--overview-tint);
+  color:var(--text);
+  border-radius:12px;
+  font-size:.875rem;
+}
+
+/* Phone layout keeps the summary and the navigation usable on a 6.3-inch screen. */
+@media(max-width:480px) {
+  #view-home .v12-wealth-hero .bh-wealth-plot {height:166px!important}
+  #view-home .bil-month-grid dt {font-size:.8125rem!important}
+  #view-home .bil-month-grid dd {font-size:clamp(.875rem,4.2vw,1.1875rem)!important}
+  #view-home .bh-wealth-toolbar select,
+  #view-home .bil-chart-navigation summary,
+  #view-home .air-kpi {min-height:44px!important}
+  #view-home .air-forecast-sub {font-size:.8125rem}
+  #view-movements .v165-movement-row {min-height:64px}
+  #view-movements .v165-movement-row .row-title {font-size:.9375rem}
+  #view-movements .v165-row-meta {font-size:.8125rem}
+  #view-goals .v163-month-strip .bil-text-link {
+    display:inline-flex;
+    align-items:center;
+    padding:0;
+    min-height:24px;
+    font-size:.8125rem;
+    color:var(--green);
+    white-space:nowrap;
+  }
+  #view-profile .profile-wealth-meta span {font-size:.75rem}
+  #view-profile [data-bil-wealth-tab="etf"] :is(.pac-value,.pac-kpis) {min-width:0}
+  #view-profile [data-bil-wealth-tab="etf"] .pac-value strong {font-variant-numeric:tabular-nums}
+}
+@media(display-mode:standalone) and (max-width:480px) {
+  .topbar {padding-top:calc(12px + env(safe-area-inset-top,0px))!important}
+}
