@@ -77,3 +77,12 @@ test('the app shell contains no nested buttons that can close the active view du
  }
  assert.equal(openingButton,null,'Unclosed button');
 });
+
+test('Home opens with net worth before the payday estimate and the spending chart',()=>{
+ const home=html.indexOf('id="view-home"');
+ const net=html.indexOf('id="v12-net-worth"',home);
+ const payday=html.indexOf('id="bil-payday"',home);
+ const spending=html.indexOf('id="bil-spending-plot"',home);
+ assert.ok(home>=0&&net>home&&payday>net&&spending>payday);
+ assert.equal([...html.matchAll(/id="v12-net-worth"/g)].length,1);
+});
