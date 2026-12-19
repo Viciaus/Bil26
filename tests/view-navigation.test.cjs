@@ -62,3 +62,18 @@ test('the first paint includes the app shell stylesheet without a separate netwo
  assert.doesNotMatch(html,/<link[^>]+assets\/app\.css/);
  assert.doesNotMatch(fs.readFileSync('sw.js','utf8'),/assets\/app\.css/);
 });
+
+test('the app shell contains no nested buttons that can close the active view during HTML parsing',()=>{
+ const body=html.slice(html.indexOf('<body>'),html.indexOf('<script src="js/app.js'));
+ let openingButton=null;
+ for(const tag of body.matchAll(/<\/?button\b[^>]*>/gi)){
+   if(tag[0].startsWith('</')){
+     assert.ok(openingButton,'Unexpected closing button');
+     openingButton=null;
+   }else{
+     assert.equal(openingButton,null,`Nested button: ${tag[0]}`);
+     openingButton=tag[0];
+   }
+ }
+ assert.equal(openingButton,null,'Unclosed button');
+});
