@@ -50,3 +50,15 @@ test('the profile dock opens the private overview and the subpages update their 
  assert.deepEqual(tabs.map(t=>t.pressed),['true','false','false']);
  assert.match(html,/data-view="profile"[^>]*onclick="openSelfProfile\(\)"/);
 });
+
+test('the first paint includes the app shell stylesheet without a separate network request',()=>{
+ const base=html.match(/<style id="bil-base-styles">\s*([\s\S]*?)<\/style>/)?.[1];
+ assert.ok(base,'Base layout must be in the first HTML response');
+ assert.ok(html.indexOf('id="bil-base-styles"')<html.indexOf('<body>'));
+ assert.match(base,/\.view\{display:none;/);
+ assert.match(base,/\.fullpanel\s*\{[^}]*position:fixed/);
+ assert.match(base,/\.sheet\s*\{[^}]*position:fixed/);
+ assert.match(base,/\.auth\s*\{[^}]*position:fixed/);
+ assert.doesNotMatch(html,/<link[^>]+assets\/app\.css/);
+ assert.doesNotMatch(fs.readFileSync('sw.js','utf8'),/assets\/app\.css/);
+});

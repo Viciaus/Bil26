@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.23';
+const APP_VERSION='21.8.24';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -6255,9 +6255,8 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(q.get('bank')==='connected'){
     bankReconnectReturned=true;
     history.replaceState({},'',location.pathname+location.hash);
-    setTimeout(()=>{toast(`Revolut di ${bankCurrentOwner()} collegato a BIL`);refreshBankSyncStatus()},900);
+    setTimeout(()=>{toast(`Revolut di ${bankCurrentOwner()} collegato a BIL`);if(window.__currentUserId)refreshBankSyncStatus().catch(()=>{});},900);
   }
-  setTimeout(refreshBankSyncStatus,1200);
   setTimeout(autoSyncRevolutOnOpen,2600);
 });
 
