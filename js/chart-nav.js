@@ -62,11 +62,21 @@ function refresh(){
  }
  const list=$('bil-snapshot-list');if(!list)return;list.replaceChildren();
  const rows=monthlySeriesFromSnapshots(owner,24).filter(r=>r.value!=null).reverse();
+ const status=$('bil-snapshot-status');
+ if(status){
+  const personal=rows.find(r=>r.capturedAt&&!r.estimated);
+  const common=(state.commonSnapshots||[]).filter(r=>r.month_closed_at).sort((a,b)=>a.month.localeCompare(b.month)).at(-1);
+  status.textContent=`Chiusura automatica l’ultimo giorno del mese alle 23:59. Ultima confermata · personale: ${personal?monthLabel(personal.month):'nessuna'} · comune: ${common?monthLabel(common.month):'nessuna'}.`;
+ }
  if(!rows.length){const p=document.createElement('p');p.className='bd-note';p.textContent='Nessuna rilevazione disponibile.';list.append(p)}
- for(const r of rows){const b=document.createElement('button');b.type='button';b.className='bil-drill-row';const label=document.createElement('span'),value=document.createElement('strong');label.textContent=monthLabel(r.month)+' · '+(r.estimated?'Stima':'Rilevazione');value.textContent=eur(r.value);b.append(label,value);b.onclick=()=>historical(r.month);list.append(b)}
+ for(const r of rows){const b=document.createElement('button');b.type='button';b.className='bil-drill-row';const label=document.createElement('span'),value=document.createElement('strong');label.textContent=monthLabel(r.month)+' · '+snapshotQuality(r);value.textContent=eur(r.value);b.append(label,value);b.onclick=()=>historical(r.month);list.append(b)}
 }
-function movements(period='',filter='all',category=''){
- go('movements');resetMovementFilters();
+function movements(period='',filter='all',category='',mode='personal'){
+ go('movements');
+ const view=$('bil-movement-mode'),basis=$('bil-movement-basis');
+ if(view)view.value=mode;
+ if(basis)basis.value='competence';
+ resetMovementFilters();
  const month=$('bil-movement-month'),search=$('movement-search');
  if(month&&period){month.value=period.slice(0,7);$('bil-movement-options').open=true;}
  if(search&&category)search.value=category;
@@ -83,7 +93,7 @@ function historical(period){
  h.hidden=false;h.replaceChildren();
  const title=document.createElement('h3');title.textContent=period?monthLabel(period):'Rilevazione';h.append(title);
  const value=document.createElement('strong');value.className='bil-drill-value';value.textContent=r?.value!=null?eur(r.value):'Dato non disponibile';h.append(value);
- const note=document.createElement('p');note.className='quiet';note.textContent=r?.value==null?'Nessun valore disponibile per questo mese.':r.estimated?'Stima ricostruita, non una rilevazione osservata.':'Rilevazione registrata'+(r.date?' del '+dateIT(r.date):' del periodo selezionato')+'.';h.append(note);
+ const note=document.createElement('p');note.className='quiet';note.textContent=r?.value==null?'Nessun valore disponibile per questo mese.':r.estimated?'Stima ricostruita, non una rilevazione osservata.':snapshotQuality(r)+' · rilevazione'+(r.date?' del '+dateIT(r.date):' del periodo selezionato')+'.';h.append(note);
  if(r?.components&&comparableWealthComponents(r,wealthComponentRows.personal,false)){const dl=document.createElement('dl');const names={liquidity:'Liquidità',liquid:'Liquidità',deposits:'Depositi',investments:'Investimenti',accountDebt:'Debiti su conti',installmentDebt:'Debiti rateali'};for(const [key,n] of Object.entries(r.components)){if(!names[key]||!Number.isFinite(Number(n)))continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=names[key];dd.textContent=eur(n);dl.append(dt,dd)}h.append(dl)}
  scroll(h);
 }

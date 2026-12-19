@@ -10,7 +10,7 @@ const ctx=vm.createContext({module:{exports:{}},window:{},charts:{},document:{},
  {direction:'income',owner:'B',amount:500,title:'Other income'}],
  state:{investimenti:[{partner:'A',name:'Test ETF',value:150,cost:100,lots:[{date:'2026-12-13'}],quote:{asOf:'2026-12-12'}},{partner:'B',name:'Hidden ETF',value:123456,cost:100,lots:[],quote:{asOf:'2026-12-12'}}]},
  groupInvestments:x=>x,pacQuote:g=>g.quote||null});
-vm.runInContext(core.slice(core.indexOf('function transactionPersonalShare('),core.indexOf('function personalTransactionCount('))+app,ctx);
+vm.runInContext(core.slice(core.indexOf('function transactionPersonalShare('),core.indexOf('function personalTransactionCount('))+core.slice(core.indexOf('function comparablePacQuote('),core.indexOf('function pacGap('))+app,ctx);
 const f=ctx.module.exports;
 const prefs=f.normalizePrefs({order:['recent','unknown','recent','charts'],hidden:['recent','x','recent']});
 assert.equal(prefs.order.length,6);assert.equal(prefs.order[0],'recent');assert.equal(prefs.order[1],'charts');assert.equal(prefs.hidden.length,1);

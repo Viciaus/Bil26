@@ -6,8 +6,8 @@ let remote={id:'garage-v132',payload:{id:'garage-v132',vehicles:[{id:'car',name:
 let writes=0,failedRead=false;
 const clone=value=>JSON.parse(JSON.stringify(value));
 const db={from(){let mode='read',body;const q={select(){return q},eq(){return q},is(){return q},update(x){mode='write';body=x;return q},insert(x){mode='write';body=x;return q},async maybeSingle(){if(mode==='read')return failedRead?{error:new Error('offline')}:{data:clone(remote)};writes++;remote={id:'garage-v132',payload:clone(body.payload)};return {data:clone(remote)}}};return q}};
-const c=vm.createContext({window:{__currentUserId:'test-owner'},automationHouseholdId:'test-household',garageVehicles:[],garageEntries:[],garageSync:{ready:false},sb:db,clone,toast(){},console:{warn(){}},canonicalExpenseRecords:()=>[],carLedgerRows:()=>[]});
-vm.runInContext(section('async function loadSharedGarage(', 'async function loadAutomationPrefs(')+section('function v108Category(', 'function v108Stats(')+section('function carEntryTotal(', 'function syncAutoExpenseToGarage('),c);
+const c=vm.createContext({window:{__currentUserId:'test-owner'},automationHouseholdId:'test-household',garageVehicles:[],garageEntries:[],garageSync:{ready:false},sb:db,clone,toast(){},invalidateBILDataCache(){},inboxItems:[],console:{warn(){}},canonicalExpenseRecords:()=>[],carLedgerRows:()=>[]});
+vm.runInContext(section('async function loadSharedGarage(', 'async function loadAutomationPrefs(')+section('function inboxExternalKey(', 'function foreignInboxCurrency(')+section('function garageInboxKeys(', 'const BILData=')+section('function v108Category(', 'function v108Stats(')+section('function carEntryTotal(', 'function syncAutoExpenseToGarage('),c);
 (async()=>{
 await assert.rejects(vm.runInContext('saveSharedGarage()',c));assert.equal(writes,0);
 await vm.runInContext('loadSharedGarage()',c);

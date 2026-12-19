@@ -171,9 +171,9 @@ renderPacHistory=function(slot,groups,owner){
 };
 function portfolioFacts(groups,now=today()){
  const total=sum(groups,'value'),cost=sum(groups,'cost');
- const quoted=groups.filter(g=>pacQuote(g));
+ const quoted=groups.filter(comparablePacQuote);
  const stale=quoted.filter(g=>{const d=pacQuote(g).asOf;return (Date.parse(now+'T12:00:00Z')-Date.parse(d+'T12:00:00Z'))/86400000>7});
- const sameDate=quoted.length===groups.length&&new Set(quoted.map(g=>pacQuote(g).asOf)).size===1;
+ const sameDate=comparablePortfolioQuotes(groups);
  return {total,cost,quoted,stale,sameDate,largest:total>0?Math.max(0,...groups.map(g=>g.value))/total:0};
 }
 function renderPortfolioDashboard(owner){

@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.21" name="app-version"/>
+<meta content="21.8.22" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,18 +17,18 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.21" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.22" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.21" rel="stylesheet"/>
-<link href="assets/panoramica.css?v=21.8.21" rel="stylesheet"/>
-<link href="assets/traguardi.css?v=21.8.21" rel="stylesheet"/>
-<link href="assets/dashboard.css?v=21.8.21" rel="stylesheet"/>
-<link href="assets/home.css?v=21.8.21" rel="stylesheet"/>
-<link href="assets/modern.css?v=21.8.21" rel="stylesheet"/>
-<link href="assets/air.css?v=21.8.21" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.22" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.22" rel="stylesheet"/>
+<link href="assets/traguardi.css?v=21.8.22" rel="stylesheet"/>
+<link href="assets/dashboard.css?v=21.8.22" rel="stylesheet"/>
+<link href="assets/home.css?v=21.8.22" rel="stylesheet"/>
+<link href="assets/modern.css?v=21.8.22" rel="stylesheet"/>
+<link href="assets/air.css?v=21.8.22" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -158,7 +158,7 @@
 </div>
 <div class="common-wealth-bottom">
 <div class="common-wealth-month">
-<span>Spese Noi · questo mese</span>
+<button type="button" class="bil-text-link" onclick="BILNav.movements(monthKey(),'comuni','','total')">Spese Noi · questo mese</button>
 <b id="home-common-expenses">€ 0</b>
 <small>flusso del mese · non incluso nel patrimonio</small>
 </div>
@@ -256,9 +256,11 @@
 <div class="v164-movement-summary" id="movement-summary"></div>
 <div class="v199-movement-quick" id="v199-movement-quick" aria-label="Aggiungi rapidamente"></div>
 <div class="search v164-movement-search"><i data-lucide="search"></i><input aria-label="Cerca" id="movement-search" oninput="window.BILDrillCategory='';renderMovements()" placeholder="Cerca movimento, categoria o persona"/></div>
-<details class="bil-modern-only bil-movement-options" id="bil-movement-options" hidden>
-  <summary>Filtra per mese, origine o importo</summary>
+<details class="bil-movement-options" id="bil-movement-options">
+  <summary id="bil-movement-mode-label">Quota personale · Per competenza</summary>
   <div class="bil-movement-fields">
+    <label>Importi<select id="bil-movement-mode" onchange="renderMovements()"><option value="personal">Quota personale</option><option value="total">Importo intero</option></select></label>
+    <label>Periodo<select id="bil-movement-basis" onchange="window.BILDrillDate='';window.BILDrillMonth='';renderMovements()"><option value="competence">Per competenza</option><option value="cash">Per data effettiva</option></select></label>
     <label>Mese<select id="bil-movement-month" onchange="window.BILDrillDate='';window.BILDrillMonth='';renderMovements()"><option value="">Tutti</option></select></label>
     <label>Origine<select id="bil-movement-origin" onchange="renderMovements()"><option value="">Tutte</option><option value="revolut">Revolut</option><option value="other">Altri movimenti</option></select></label>
     <label>Importo minimo<input id="bil-movement-min" type="number" min="0" step="0.01" inputmode="decimal" oninput="renderMovements()" placeholder="€ 0"></label>
@@ -379,7 +381,7 @@
 </div>
 <div class="section-title"><h2>Composizione personale</h2></div>
 <div class="card analysis-composition v174-analysis-composition" id="analysis-personal-composition" hidden style="display:none"></div>
-<section class="bd-card" id="bd-wealth" aria-label="Attività e passività"></section>
+<section class="bd-card" id="bd-wealth" aria-label="Attività e passività"></section><section class="bd-card bd-sensitive" id="bil-analysis-projection" aria-label="Previsione mensile"></section>
 <div class="section-title"><h2>Andamento personale</h2></div>
 <div class="analysis-card wealth-history-card">
 <div class="wealth-history-head">
@@ -625,7 +627,7 @@
 <div class="analysis-card v174-assets-chart"><div class="chartbox-sm"><canvas id="profileAssetsChart"></canvas></div></div>
 <div class="card list spaced-block" id="profile-assets-list" hidden style="display:none"></div>
 <section class="bd-card" id="bd-profile-wealth" aria-label="Composizione del patrimonio"></section>
-<section class="bd-card bd-sensitive" aria-label="Snapshot mensili"><div class="section-title"><h2>Snapshot mensili</h2><small>Ultime rilevazioni disponibili</small></div><div id="bil-snapshot-focus" class="bil-drill-focus" hidden></div><div id="bil-snapshot-list"></div></section></div>
+<section class="bd-card bd-sensitive" aria-label="Snapshot mensili"><div class="section-title"><h2>Snapshot mensili</h2><small>Ultime rilevazioni disponibili</small></div><div id="bil-snapshot-focus" class="bil-drill-focus" hidden></div><p id="bil-snapshot-status" class="bd-note"></p><div id="bil-snapshot-list"></div></section></div>
 <div data-bil-wealth-tab="etf" hidden><div class="section-title v174-invest-head"><div><small>Mercati</small><h2>PAC &amp; investimenti</h2></div><div class="inline-actions"><button onclick="refreshAutomaticETFPrices({force:true})">Aggiorna</button><button onclick="openInvestmentAdd()">Nuovo acquisto</button></div></div>
 <div class="quote-auto-bar">
 <div class="quote-auto-copy">
@@ -656,7 +658,7 @@
 <div class="kpi"><div class="k-label">Conti</div><div class="k-value" id="profile-deposit-count">0</div><div class="k-sub">registrati</div></div>
 <div class="kpi"><div class="k-label">Peso</div><div class="k-value" id="profile-deposit-share">0%</div><div class="k-sub">sul patrimonio</div></div>
 </div>
-<div class="card spaced-block" id="profile-deposit-list"></div>
+<p class="bd-note">La riserva disponibile include i conti liquidi e i depositi liberi. I depositi con vincolo concorrono al patrimonio netto.</p><div class="card spaced-block" id="profile-deposit-list"></div>
 </div><div data-bil-wealth-tab="debts" hidden><div class="section-title"><h2>Passività su conti</h2></div><div class="bd-card" id="bil-liability-accounts"></div><div class="section-title profile-debts-title">
 <h2>Debiti</h2>
 <button onclick="openInstallmentDebtCreator()" type="button"><i data-lucide="plus"></i>Aggiungi</button>
@@ -1137,7 +1139,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.21</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.22</em></div>
 </div></section>
 
 </div></div>
@@ -1147,7 +1149,7 @@
 <div class="fullpanel" id="panel-garage"><div class="panel-head"><button onclick="closeV105Panel('garage')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">BIL Garage</div><h2>Auto</h2></div><button class="text-btn" onclick="editVehicle()">Aggiungi</button></div><div class="panel-body"><div id="v105-garage-list"></div></div></div>
 <div class="fullpanel" id="panel-vehicle-edit"><div class="panel-head"><button onclick="closeV105Panel('vehicle-edit')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">Garage</div><h2 id="v105-vehicle-title">Nuova auto</h2></div></div><div class="panel-body"><form class="form" onsubmit="saveVehicle(event)"><input id="v105-vehicle-id" type="hidden"><div class="field"><label>Nome auto</label><input id="v105-vehicle-name" required placeholder="es. 500X"></div><div class="field"><label>Targa (facoltativa)</label><input id="v105-vehicle-plate" maxlength="12" autocapitalize="characters"></div><div class="field"><label>Anno</label><input id="v105-vehicle-year" type="number" min="1950" max="2100"></div><div class="field"><label>Alimentazione</label><select id="v105-vehicle-fuel"><option>Benzina</option><option>Diesel</option><option>Ibrida</option><option>Plug-in hybrid</option><option>Elettrica</option><option>GPL</option><option>Metano</option><option>Altro</option></select></div><div class="field"><label>Km attuali</label><input id="v105-vehicle-km" type="number" min="0" step="1"></div><button class="primary" type="submit">Salva auto</button><button class="secondary danger-btn" id="v105-vehicle-delete" type="button" onclick="deleteVehicle()">Elimina auto</button></form></div></div>
 <div class="fullpanel" id="panel-vehicle-detail"><div class="panel-head"><button onclick="closeV105Panel('vehicle-detail')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">Garage</div><h2 id="v105-vehicle-detail-title">Auto</h2></div><button class="text-btn" onclick="editCurrentVehicle()">Modifica</button></div><div class="panel-body"><div id="v105-vehicle-detail-body"></div></div></div>
-<div class="fullpanel" id="panel-car-entry"><div class="panel-head bil108-entry-head"><button class="text-btn" type="button" onclick="closeV105Panel('car-entry')">Annulla</button><div><h2 id="v105-car-entry-title">Nuova spesa</h2></div><button class="text-btn bil108-save-top" type="button" onclick="document.getElementById('v108-car-entry-form').requestSubmit()">Salva</button></div><div class="panel-body"><form class="form bil108-expense-form" id="v108-car-entry-form" onsubmit="saveCarEntry(event)"><input id="v105-car-entry-vehicle" type="hidden"><input id="v105-car-entry-kind" type="hidden"><input id="v108-car-entry-id" type="hidden"><div class="bil108-amount-date"><div class="field"><label>Importo</label><input id="v105-car-entry-amount" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="field"><label>Data</label><input id="v105-car-entry-date" type="date" required></div></div><div class="field"><label>Descrizione</label><input id="v105-car-entry-name" required></div><div class="field"><label>Categoria</label><select id="v108-car-entry-category"><option>Benzina</option><option>Manutenzione</option><option>Assicurazione</option><option>Bollo</option><option>Pedaggi</option><option>Parcheggio</option><option>Lavaggio</option><option>Altro</option></select></div><div class="bil108-auto-chip"><img src="assets/opel-mokka-2023.png" alt=""><div><small>Auto</small><b id="v108-entry-vehicle-name">Auto</b></div></div><div class="field"><label>Chilometri (facoltativo)</label><input id="v105-car-entry-km" type="number" min="0" step="1"></div><div class="field" id="v105-car-liters-field"><label>Litri (facoltativo)</label><input id="v105-car-entry-liters" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="field"><label>Note</label><textarea id="v108-car-entry-notes" rows="2"></textarea></div><button id="v108-delete-entry" class="bil108-delete" type="button" onclick="deleteCarEntry()" style="display:none"><i data-lucide="trash-2"></i> Elimina spesa</button></form></div></div>
+<div class="fullpanel" id="panel-car-entry"><div class="panel-head bil108-entry-head"><button class="text-btn" type="button" onclick="closeV105Panel('car-entry')">Annulla</button><div><h2 id="v105-car-entry-title">Nuova spesa</h2></div><button class="text-btn bil108-save-top" type="button" onclick="document.getElementById('v108-car-entry-form').requestSubmit()">Salva</button></div><div class="panel-body"><form class="form bil108-expense-form" id="v108-car-entry-form" onsubmit="saveCarEntry(event)"><input id="v105-car-entry-vehicle" type="hidden"><input id="v105-car-entry-kind" type="hidden"><input id="v108-car-entry-id" type="hidden"><div class="bil108-amount-date"><div class="field"><label>Importo</label><input id="v105-car-entry-amount" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="field"><label>Data</label><input id="v105-car-entry-date" type="date" required></div></div><div class="field"><label>Descrizione</label><input id="v105-car-entry-name" required></div><div class="field"><label>Categoria</label><select id="v108-car-entry-category"><option>Benzina</option><option>Manutenzione</option><option>Assicurazione</option><option>Bollo</option><option>Pedaggi</option><option>Parcheggio</option><option>Lavaggio</option><option>Altro</option></select></div><div class="bil108-auto-chip"><img src="assets/opel-mokka-2023.png" alt=""><div><small>Auto</small><b id="v108-entry-vehicle-name">Auto</b></div></div><div class="field"><label>Chilometri (facoltativo)</label><input id="v105-car-entry-km" type="number" min="0" step="1"></div><div class="field" id="v105-car-liters-field"><label>Litri (facoltativo)</label><input id="v105-car-entry-liters" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="field"><label>Note</label><textarea id="v108-car-entry-notes" rows="2"></textarea></div><div id="v108-garage-budget-field" hidden><label><input id="v108-garage-budget-owner" type="checkbox"> Attribuisci la spesa al mio bilancio personale</label></div><button id="v108-delete-entry" class="bil108-delete" type="button" onclick="deleteCarEntry()" style="display:none"><i data-lucide="trash-2"></i> Elimina spesa</button></form></div></div>
 <div class="auth open" id="auth">
 <form class="authbox" onsubmit="login(event)">
 <div class="authlogo"><i data-lucide="wallet-cards"></i></div>
@@ -1162,10 +1164,10 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.21"></script>
-<script src="js/traguardi.js?v=21.8.21"></script>
-<script src="js/dashboard.js?v=21.8.21"></script>
-<script src="js/home.js?v=21.8.21"></script>
-<script src="js/chart-nav.js?v=21.8.21"></script>
+<script src="js/app.js?v=21.8.22"></script>
+<script src="js/traguardi.js?v=21.8.22"></script>
+<script src="js/dashboard.js?v=21.8.22"></script>
+<script src="js/home.js?v=21.8.22"></script>
+<script src="js/chart-nav.js?v=21.8.22"></script>
 </body>
 </html>

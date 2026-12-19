@@ -59,7 +59,7 @@ function renderWealth(owner){
 }
 function forecastMargin(p){
  if(!(p.expectedIncome>0))return null;
- return p.expectedIncome-p.predictedExpenses-p.safety-p.already;
+ return p.referenceMargin??(p.expectedIncome-p.predictedExpenses-p.safety-p.already);
 }
 function renderMonth(owner){
  const k=monthKey(),p=personalSavingPotential(owner,k),s=personalSavedForMonth(owner,k),forecast=forecastMargin(p);
@@ -84,7 +84,7 @@ function renderRecent(owner){
  host.querySelectorAll('[data-bh-recent]').forEach(b=>b.onclick=()=>editMovement(transactionToMovement(rows[Number(b.dataset.bhRecent)])));
 }
 function portfolioSummary(owner){
- const groups=groupInvestments((state.investimenti||[]).filter(x=>x.partner===owner)),value=groups.reduce((s,g)=>s+g.value,0),cost=groups.reduce((s,g)=>s+g.cost,0),quoted=groups.filter(pacQuote),sameDate=groups.length>0&&quoted.length===groups.length&&new Set(quoted.map(g=>pacQuote(g).asOf)).size===1&&quoted.every(g=>g.lots.every(l=>l.date&&l.date<=pacQuote(g).asOf));
+ const groups=groupInvestments((state.investimenti||[]).filter(x=>x.partner===owner)),value=groups.reduce((s,g)=>s+g.value,0),cost=groups.reduce((s,g)=>s+g.cost,0),quoted=groups.filter(comparablePacQuote),sameDate=comparablePortfolioQuotes(groups);
  return {groups,value,cost,quoted,sameDate,gap:sameDate?value-cost:null};
 }
 function openInvestmentsHome(){go('profile');const btn=document.querySelector('.profile-segments button:last-child');if(btn)setProfileSegment('wealth',btn);if(window.BILNav)BILNav.wealthTab('etf')}

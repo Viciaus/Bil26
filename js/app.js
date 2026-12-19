@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.21';
+const APP_VERSION='21.8.22';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -427,15 +427,15 @@ function financialMonthModel(name,k=monthKey()){
   const commonExpenses=commonExpensesForMonth(k);
   const commonContributions=commonContributionForMonth(k);
   const movements=normalizedTransactions().filter(t=>t.month===k).map(transactionToMovement);
-  const byType={all:0,casa:0,comuni:0,personali:0,entrate:0,versamenti:0};
-  const counts={all:movements.length,casa:0,comuni:0,personali:0,entrate:0,versamenti:0};
+  const byType={all:0,casa:0,auto:0,comuni:0,personali:0,entrate:0,versamenti:0};
+  const counts={all:movements.length,casa:0,auto:0,comuni:0,personali:0,entrate:0,versamenti:0};
   movements.forEach(x=>{
     if(counts[x.type]!==undefined)counts[x.type]++;
     const amount=Number(x.amount)||0;
     if(x.type==='entrate'||x.type==='versamenti')byType[x.type]+=Math.max(0,amount);
     else if(byType[x.type]!==undefined)byType[x.type]+=Math.abs(Math.min(0,amount));
   });
-  byType.all=byType.casa+byType.comuni+byType.personali;
+  byType.all=byType.casa+byType.auto+byType.comuni+byType.personali;
   return {
     month:k,name,
     personal:{income,expenses,balance:income-expenses,realSaving:saved.total,saved},
@@ -459,7 +459,7 @@ function calculationRegressionAudit(k=monthKey()){
     if((p.income||0)<0||(p.expenses||0)<0||(p.realSaving||0)<0)issues.push(`${name}: valore mensile negativo inatteso`);
   });
   const fm=financialMonthModel(currentLoggedPartner()||'Marina',k),by=fm.movements.byType;
-  const movementSpend=(by.casa||0)+(by.comuni||0)+(by.personali||0);
+  const movementSpend=(by.casa||0)+(by.auto||0)+(by.comuni||0)+(by.personali||0);
   if(Math.abs(movementSpend-(by.all||0))>0.01)issues.push('Movimenti: totale uscite non coincide con i gruppi');
   if(Math.abs((fm.shared.wealth?.net||0)-sharedNetWorth())>0.01)issues.push('Noi: patrimonio comune non coincide con il modello canonico');
   window.__BIL_CALC_AUDIT={version:APP_VERSION,month:k,ok:issues.length===0,issues,checkedAt:new Date().toISOString()};
@@ -470,15 +470,46 @@ function calculationRegressionAudit(k=monthKey()){
 
 // ===== BIL 20.5 · Data/UI Layer Separation =====
 // Pure read layer: UI renderers consume normalized records instead of traversing state stores.
+function garageInboxKeys(items=inboxItems||[]){
+  return new Map(items.filter(item=>item.source==='openbanking'&&item.providerId)
+    .map(item=>[String(item.id),inboxExternalKey(item)]));
+}
+function garageMatchesExpense(entry,expense,inboxKeys){
+  if((entry.id&&entry.id===expense.garageEntryId)||(expense.id&&[entry.ledgerExpenseId,entry.sourceExpenseId].includes(expense.id)))return true;
+  if(!entry.sourceInboxId||!expense.inboxId)return false;
+  const source=String(entry.sourceInboxId), ledger=String(expense.inboxId);
+  return source===ledger||Boolean(inboxKeys.has(source)&&inboxKeys.get(source)===inboxKeys.get(ledger));
+}
+function standaloneGarageExpenses(records,entries,owner,userId,inbox){
+  if(!owner||!userId)return [];
+  const inboxKeys=garageInboxKeys(inbox);
+  const confirmedInboxIds=new Set(inbox.filter(item=>item.status==='confirmed').map(item=>String(item.id)));
+  return entries.flatMap(entry=>{
+    if(entry.kind==='deadline'||!entry.date||!(Number(entry.amount)>0))return [];
+    if(records.some(({x})=>garageMatchesExpense(entry,x,inboxKeys)))return [];
+    const sourceOwner=entry.sourceOwnerId||entry.budgetOwnerId;
+    if(sourceOwner&&sourceOwner!==userId)return [];
+    const fromMyInbox=confirmedInboxIds.has(String(entry.sourceInboxId||''));
+    if(!sourceOwner&&!fromMyInbox&&(entry.privacyMirror||entry.ledgerExpenseId||entry.sourceExpenseId||entry.sourceInboxId))return [];
+    const attributed=Boolean(sourceOwner||fromMyInbox);
+    return [{
+      id:entry.id,src:'garage',date:entry.date,kind:'expense',scope:'personal',domain:'auto',direction:'expense',
+      amount:Number(entry.amount),owner:attributed?owner:'',title:entry.name||'Spesa Auto',category:'Auto',
+      origin:fromMyInbox&&inboxKeys.has(String(entry.sourceInboxId))?'openbanking':'',
+      meta:{vehicleId:entry.vehicleId,unassignedGarage:!attributed}
+    }];
+  });
+}
 const BILData={
   expenseRows(){
     const rows=[];
-    canonicalExpenseRecords().forEach(({src,x,i})=>{
+    const records=canonicalExpenseRecords();
+    records.forEach(({src,x,i})=>{
       const scope=canonicalExpenseScope(src,x),domain=expenseDomain(src,x),split=expenseSplit(src,x);
       rows.push({id:x.id,src,sourceIndex:i,date:x.date||(x.month?`${x.month}-01`:''),kind:'expense',scope,domain,direction:'expense',amount:+x.amount||0,
         owner:scope==='personal'?(x.partner||x.paidBy||''):'',payer:split.payer||x.paidBy||x.partner||'',title:x.desc||x.cat||(domain==='house'?'Spesa casa':scope==='shared'?'Spesa Noi':'Spesa personale'),category:x.cat||(domain==='house'?'Casa':'Altro'),origin:x.inboxSource||'',meta:{split,inboxId:x.inboxId||'',settlementStatus:x.settlementStatus||'settled'}});
     });
-    return rows;
+    return rows.concat(standaloneGarageExpenses(records,garageEntries||[],currentLoggedPartner(),window.__currentUserId,inboxItems||[]));
   },
   incomeRows(){return (state.stipendi||[]).map((x,i)=>({id:x.id,src:'stipendi',sourceIndex:i,date:x.date||(x.month?`${x.month}-01`:''),month:salaryBudgetMonth(x),budgetMonth:salaryBudgetMonth(x),kind:'income',scope:'personal',domain:'general',direction:'income',amount:+x.amount||0,owner:x.partner||'',title:'Entrata',category:'Stipendio'}))},
   contributionRows(){
@@ -551,14 +582,17 @@ function performanceAudit(){
 }
 function movementIcon(m){return m.type==='casa'?'house-plug':m.type==='auto'?'car-front':m.type==='entrate'?'arrow-down-to-line':m.type==='versamenti'?'piggy-bank':m.type==='personali'?'user':'shopping-bag'}
 function editMovement(m){
-  if(EXPENSE_SOURCES.includes(m.src))openExpenseEdit(m.src,m.id);
+  if(m.src==='garage'){
+    currentVehicleId=m.tx.meta.vehicleId;
+    editCarEntry(m.id);
+  }else if(EXPENSE_SOURCES.includes(m.src))openExpenseEdit(m.src,m.id);
   else if(m.src==='stipendi')openIncomeEdit(m.id);
   else if(['fondoCasa','fondoViaggi','custom'].includes(m.src))openContributionEdit(m.src,m.id,m.pi??-1);
 }
 function movementOriginBadge(m){return m?.origin==='openbanking'?'<span class="movement-origin-badge">Revolut</span>':''}
-function movementScopeBadge(m){const map={comuni:['Noi','shared'],casa:['Casa','house'],auto:['Auto','auto'],personali:['Personale','personal'],entrate:['Entrata','income'],versamenti:['Obiettivo','saving']};const x=map[m.type]||['Movimento',''];return `<span class="v165-movement-context ${x[1]}"><i></i>${x[0]}</span>`}
+function movementScopeBadge(m){const map={comuni:['Noi','shared'],casa:['Casa','house'],auto:['Auto','auto'],personali:['Personale','personal'],entrate:['Entrata','income'],versamenti:['Obiettivo','saving']};const x=m.tx?.meta?.unassignedGarage?['Auto · quota da attribuire','auto']:map[m.type]||['Movimento',''];return `<span class="v165-movement-context ${x[1]}"><i></i>${x[0]}</span>`}
 function movementRow(m,allowDelete=true){
-  return `<button class="row tap-row movement-row-v128 v164-movement-row v165-movement-row" style="width:100%;background:transparent;text-align:left" onclick='editMovement(${JSON.stringify(m).replace(/'/g,"&#39;")})'><div class="row-icon"><i data-lucide="${movementIcon(m)}"></i></div><div class="row-main"><div class="row-title">${escapeHTML(m.title)}</div><div class="row-sub v165-row-meta">${movementScopeBadge(m)}<span>${dateIT(m.date)}</span>${movementOriginBadge(m)}</div></div><div class="row-amount ${m.amount>=0?'positive':''}">${m.amount>=0?'+':''}${eur(m.amount)}</div></button>`;
+  return `<button class="row tap-row movement-row-v128 v164-movement-row v165-movement-row" style="width:100%;background:transparent;text-align:left" onclick='editMovement(${escapeHTML(JSON.stringify(m))})'><div class="row-icon"><i data-lucide="${movementIcon(m)}"></i></div><div class="row-main"><div class="row-title">${escapeHTML(m.title)}</div><div class="row-sub v165-row-meta">${movementScopeBadge(m)}<span>${dateIT(m.date)}</span>${m.tx?.budgetMonth&&m.tx.budgetMonth!==m.date.slice(0,7)?`<span>Competenza ${monthLabel(m.tx.budgetMonth,true)}</span>`:''}${movementOriginBadge(m)}</div></div><div class="row-amount ${m.amount>=0?'positive':''}">${m.amount>=0?'+':''}${eur(m.amount)}</div></button>`;
 }
 function escapeHTML(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
@@ -1093,7 +1127,7 @@ async function loadSharedGarage(legacyVehicles=[],legacyEntries=[]){
     sync.ready=false;
     console.warn('Garage condiviso non disponibile',err);
     garageVehicles=legacyVehicles;garageEntries=legacyEntries;
-  }
+  }finally{invalidateBILDataCache()}
 }
 async function saveSharedGarage({allowEmpty=false}={}){
   const sync=garageSync,household=automationHouseholdId,owner=window.__currentUserId;
@@ -1517,7 +1551,7 @@ async function loadInbox(){
   }catch(err){
     console.warn('BIL Inbox non disponibile',err);
     inboxItems=[];inboxMerchantRules={};inboxBackendReady=false;inboxHouseholdId=null;
-  }
+  }finally{invalidateBILDataCache()}
 }
 async function saveInbox(){
   if(!inboxBackendReady||!inboxHouseholdId||!window.__currentUserId)throw new Error('Backend Inbox non disponibile');
@@ -1531,7 +1565,13 @@ async function saveInbox(){
   if(error)throw error;
 }
 function inboxExternalKey(x){
-  if(x?.providerId)return `provider:${JSON.stringify([x.source||'openbanking',x.accountId||'',String(x.providerId)])}`;
+  if(x?.providerId){
+    const source=x.source||'openbanking';
+    const identity=source==='openbanking'
+      ? [source,String(x.providerId),String(x.date||'').slice(0,10),String(x.currency||'EUR').trim().toUpperCase(),Math.abs(Number(x.amount)||0)]
+      : [source,x.accountId||'',String(x.providerId)];
+    return `provider:${JSON.stringify(identity)}`;
+  }
   return `fp:${inboxFingerprint(x)}`;
 }
 function foreignInboxCurrency(item){
@@ -2465,7 +2505,7 @@ function recurringStillExpected(name,k){
   return v105ExpectedManualRecurring(k).reduce((sum,r)=>sum+(+r.amount||0),0);
 }
 function v74OpenDeadlines(k){
-  return (state.deadlines||[]).filter(x=>!x.completed&&(x.date||'')>=today()&&(x.date||'').startsWith(k)).reduce((a,x)=>a+(+x.amount||0),0);
+  return (state.deadlines||[]).filter(x=>!x.completed&&(x.date||'').startsWith(k)).reduce((a,x)=>a+(+x.amount||0),0);
 }
 function personalExpenseCategoryTotals(name,k){
   const out={};
@@ -2812,9 +2852,10 @@ function buildPredictReport(){
   const deadlines=v74OpenDeadlines(m);
   const history=completedFinancialSamples(name,6),historyExpenses=history.map(x=>x.expenses).filter(x=>x>0);
   const medianExpense=medianNumber(historyExpenses);
-  const knownFloor=expenses+recurringExpected;
-  const referenceExpense=medianExpense==null?knownFloor:Math.max(knownFloor,medianExpense);
-  const referenceMargin=income>0?income-referenceExpense:null;
+  const projection=personalSavingPotential(name,m);
+  const knownFloor=projection.committed;
+  const referenceExpense=projection.predictedExpenses;
+  const referenceMargin=projection.referenceMargin;
   const daysLeft=Math.max(1,dim-day+1);
   const dailyReference=referenceMargin!=null&&referenceMargin>0?referenceMargin/daysLeft:null;
   const dataGrade=income>0&&history.length>=3?'Buona':income>0&&history.length>=2?'Parziale':'Limitata';
@@ -2831,7 +2872,7 @@ function renderPredictPanel(){
   const r=buildPredictReport();
   const margin=document.getElementById('predict-reference-margin'),label=document.getElementById('predict-reference-label'),confidence=document.getElementById('predict-confidence');
   if(margin)margin.textContent=r.referenceMargin==null?'—':eur(r.referenceMargin);
-  if(label)label.textContent=r.referenceMargin==null?'Entrate del mese non ancora registrate':'Margine di riferimento dopo spesa stimata';
+  if(label)label.textContent=r.referenceMargin==null?'Entrate insufficienti per elaborare una previsione':'Margine dopo spese previste, riserva e accantonamenti';
   if(confidence){confidence.textContent=`Dati ${r.dataGrade.toLowerCase()}`;confidence.className='predict-confidence '+r.dataGrade.toLowerCase()}
 
   document.getElementById('predict-income').textContent=eur(r.income);
@@ -2845,8 +2886,7 @@ function renderPredictPanel(){
 
   const method=document.getElementById('predict-method-copy');
   if(method){
-    if(r.medianExpense==null)method.textContent='Storico insufficiente: il riferimento coincide con le spese già registrate più le ricorrenti confermate ancora attese.';
-    else method.textContent=`Riferimento = valore più alto tra minimo già noto (${eur(r.knownFloor)}) e mediana delle spese di ${r.history.length} mesi completati (${eur(r.medianExpense)}).`;
+    method.textContent=`La Panoramica e questa previsione usano lo stesso calcolo. La spesa prevista considera il maggiore tra impegni noti (${eur(r.knownFloor)}), media dei mesi completati, ritmo di spesa e budget impostato. Il margine include la riserva e gli accantonamenti già fatti.`;
   }
 
   document.getElementById('predict-recurring-list').innerHTML=r.recurring.length?r.recurring.slice(0,8).map(x=>{
@@ -3302,35 +3342,53 @@ function bilSearchText(value){
 function bilMovementMatches(row,criteria){
   const {type,month,origin,minimum,query}=criteria;
   if(type==='uscite'&&!['casa','auto','comuni','personali'].includes(row.type))return false;
-  if(type!=='all'&&type!=='uscite'&&row.type!==type)return false;
+  if(type==='comuni'&&(row.tx?.kind!=='expense'||row.tx.scope!=='shared'))return false;
+  if(!['all','uscite','comuni'].includes(type)&&row.type!==type)return false;
   if(criteria.day&&String(row.date||'')!==criteria.day)return false;
-  if(criteria.category&&bilSearchText(row.category)!==bilSearchText(criteria.category))return false;
-  if(month&&!String(row.date||'').startsWith(month))return false;
+  const category=row.tx?.domain==='house'?normalizeHouseCategory(row.category):row.category;
+  if(criteria.category&&bilSearchText(category)!==bilSearchText(criteria.category))return false;
+  if(month&&movementPeriod(row,criteria.basis)!==month)return false;
   const revolut=row.origin==='openbanking';
   if(origin==='revolut'&&!revolut||origin==='other'&&revolut)return false;
   if(Math.abs(row.amount)<minimum)return false;
   const searchable=bilSearchText([row.title,row.sub,row.category,row.type].join(' '));
   return query.split(/\s+/).every(term=>searchable.includes(term));
 }
+function movementPeriod(row,basis){
+  return (basis==='competence'&&row.tx?.budgetMonth)||String(row.date||'').slice(0,7);
+}
+function movementsForView(rows,owner,mode){
+  return rows.flatMap(row=>{
+    const tx=row.tx;
+    if(tx?.kind==='expense'){
+      if(tx.scope==='personal'&&tx.owner!==owner&&!tx.meta?.unassignedGarage)return [];
+      if(mode==='total')return [row];
+      const share=transactionPersonalShare(tx,owner);
+      return share>0?[{...row,amount:-share}]:[];
+    }
+    if(tx?.scope==='personal'&&tx.owner!==owner)return [];
+    return mode==='personal'&&tx?.kind==='contribution'&&tx.owner!==owner?[]:[row];
+  });
+}
 function readBilMovementCriteria(rows){
   const select=document.getElementById('bil-movement-month');
-  const classic=document.documentElement.dataset.bilLayout==='classic';
-  const month=classic?'':select?.value||'';
-  if(select&&!classic){
-    const months=[...new Set(rows.map(row=>String(row.date||'').slice(0,7)).filter(k=>/^\d{4}-\d{2}$/.test(k)))].sort().reverse();
+  const basis=document.getElementById('bil-movement-basis')?.value||'competence';
+  const month=window.BILDrillMonth||select?.value||'';
+  if(select){
+    const months=[...new Set([...rows.map(row=>movementPeriod(row,basis)),monthKey(),month].filter(k=>/^\d{4}-\d{2}$/.test(k)))].sort().reverse();
     select.replaceChildren(new Option('Tutti',''),...months.map(key=>new Option(monthLabel(key),key)));
     if(months.includes(month))select.value=month;
   }
-  return {type:movementFilter,day:window.BILDrillDate||'',category:window.BILDrillCategory||'',month:window.BILDrillMonth||(classic?'':select?.value||''),
-    origin:classic?'':document.getElementById('bil-movement-origin')?.value||'',
-    minimum:classic?0:Math.max(0,Number(document.getElementById('bil-movement-min')?.value)||0),
+  return {type:movementFilter,basis,day:window.BILDrillDate||'',category:window.BILDrillCategory||'',month,
+    origin:document.getElementById('bil-movement-origin')?.value||'',
+    minimum:Math.max(0,Number(document.getElementById('bil-movement-min')?.value)||0),
     query:bilSearchText(document.getElementById('movement-search')?.value)};
 }
 function v178PreviousMonthKey(k){const [y,m]=k.split('-').map(Number),d=new Date(y,m-2,1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
-function v178MovementInsight(type,mk,currentRows){
+function v178MovementInsight(type,mk,currentRows,all=[],basis='competence'){
   const host=document.getElementById('v178-movement-insight');if(!host)return;
   if(!['casa','auto','comuni','personali','entrate','versamenti'].includes(type)){host.hidden=true;host.innerHTML='';return}
-  const prevKey=v178PreviousMonthKey(mk),all=allMovements(),prevRows=all.filter(x=>x.type===type&&(x.date||'').slice(0,7)===prevKey);
+  const prevKey=v178PreviousMonthKey(mk),prevRows=all.filter(x=>(type==='comuni'?x.tx?.kind==='expense'&&x.tx.scope==='shared':x.type===type)&&movementPeriod(x,basis)===prevKey);
   const sum=rows=>Math.abs(rows.reduce((a,x)=>a+(Number(x.amount)||0),0)),cur=sum(currentRows),prev=sum(prevRows);
   let icon='sparkles',text='';
   if(!currentRows.length){text=`Nessun movimento ${type==='entrate'?'in entrata':'registrato'} in ${monthLabel(mk,true)}.`;icon='circle-dashed'}
@@ -3380,25 +3438,31 @@ function pendingBankMovementHTML(){
 }
 function renderMovements(){
   if(document.getElementById('transfer-history')?.open)loadAccountTransfers();
-  const all=allMovements(),mk=monthKey(),fm=financialMonthModel(currentLoggedPartner(),mk),month=fm.movements.rows,out=fm.movements.byType.all,inc=fm.movements.byType.entrate;
+  const mode=document.getElementById('bil-movement-mode')?.value||'personal';
+  const all=movementsForView(allMovements(),currentLoggedPartner(),mode);
   const criteria=readBilMovementCriteria(all),arr=all.filter(row=>bilMovementMatches(row,criteria));
+  const optionsLabel=document.getElementById('bil-movement-mode-label');
+  if(optionsLabel)optionsLabel.textContent=`${mode==='personal'?'Quota personale':'Importo intero'} · ${criteria.basis==='competence'?'Per competenza':'Per data effettiva'} · Filtri`;
+  const mk=criteria.month||monthKey(),month=all.filter(row=>movementPeriod(row,criteria.basis)===mk);
+  const out=month.reduce((sum,row)=>sum-Math.min(0,row.amount),0);
+  const inc=month.filter(row=>row.type==='entrate').reduce((sum,row)=>sum+row.amount,0);
   const customFilter=Boolean(criteria.month||criteria.origin||criteria.minimum||criteria.query||criteria.day||criteria.category);
-  const summary=document.getElementById('movement-summary');if(summary){const balance=inc-out;summary.innerHTML=`<div class="v1623-summary-cell"><span>Entrate</span><b class="positive">${eur(inc)}</b></div><div class="v1623-summary-cell"><span>Uscite</span><b>${eur(out)}</b></div><div class="v1623-summary-balance"><span>Saldo del mese</span><b class="${balance>=0?'positive':''}">${balance>=0?'+':''}${eur(balance)}</b><small>${month.length} movimenti</small></div>`;}
+  const summary=document.getElementById('movement-summary');if(summary){const balance=inc-out;summary.innerHTML=`<div class="v1623-summary-cell"><span>Entrate</span><b class="positive">${eur(inc)}</b></div><div class="v1623-summary-cell"><span>Uscite</span><b>${eur(out)}</b></div><div class="v1623-summary-balance"><span>${mode==='personal'?'Saldo':'Saldo visibile'} · ${monthLabel(mk,true)}</span><b class="${balance>=0?'positive':''}">${balance>=0?'+':''}${eur(balance)}</b><small>${month.length} movimenti</small></div>`;}
   const filterTotal=document.getElementById('movement-filter-total');
   if(filterTotal){
     const meta={uscite:['Uscite','Speso'],casa:['Casa','Speso'],auto:['Auto','Speso'],comuni:['Noi','Speso'],personali:['Personali','Speso'],entrate:['Entrate','Entrate'],versamenti:['Versamenti','Versato']}[movementFilter];
     if(meta){
-      const selected=customFilter?arr:month.filter(x=>movementFilter==='uscite'?['casa','auto','comuni','personali'].includes(x.type):x.type===movementFilter);
-      const value=customFilter||movementFilter==='uscite'?selected.reduce((sum,row)=>sum+Math.abs(row.amount),0):fm.movements.byType[movementFilter]||0;
+      const selected=customFilter?arr:month.filter(row=>bilMovementMatches(row,criteria));
+      const value=selected.reduce((sum,row)=>sum+Math.abs(row.amount),0);
       const period=criteria.month?monthLabel(criteria.month):customFilter?'Risultati filtrati':monthLabel(mk,true);
       filterTotal.hidden=false;
       filterTotal.innerHTML=`<div><span>${meta[0]} · ${period}</span><small>${selected.length} ${selected.length===1?'movimento':'movimenti'}</small></div><strong>${meta[1]==='Speso'?'−':''}${eur(value)}</strong>`;
-      v178MovementInsight(customFilter?'all':movementFilter,mk,selected);
+      v178MovementInsight(customFilter?'all':movementFilter,mk,selected,all,criteria.basis);
     }else{filterTotal.hidden=true;filterTotal.innerHTML='';v178MovementInsight(movementFilter,mk,[]);}
   }
   const results=document.getElementById('bil-movement-results');
   if(results)results.textContent=customFilter?((criteria.day?dateIT(criteria.day)+' · ':'')+(criteria.category?criteria.category+' · ':'')+(arr.length===1?'1 movimento registrato':arr.length+' movimenti registrati')):'';
-  let groups={};arr.forEach(m=>{let k=(m.date||'').slice(0,7)||'Senza data';(groups[k]??=[]).push(m)});
+  let groups={};arr.forEach(m=>{let k=movementPeriod(m,criteria.basis)||'Senza data';(groups[k]??=[]).push(m)});
   let html=Object.keys(groups).sort().reverse().map(k=>`<div class="month-title v164-month-title">${k==='Senza data'?k:monthLabel(k)}<span>${groups[k].length}</span></div><div class="card list v128-movement-list">${groups[k].map(x=>movementRow(x)).join('')}</div>`).join('');
   if(!html){
     const labels={all:'movimenti',casa:'spese Casa',auto:'spese Auto',comuni:'spese Noi',personali:'spese personali',entrate:'entrate',versamenti:'versamenti'},label=labels[movementFilter]||'movimenti';
@@ -4061,7 +4125,8 @@ function personalSavingPotential(name,k=monthKey()){
   const possible=Math.max(0,expectedIncome-predictedExpenses-safety);
   const already=personalSavedForMonth(name,k).total;
   const additional=Math.max(0,possible-already);
-  return {income,expectedIncome,spent,recurring,deadlines,pace,statistical,explicitBudget,predictedExpenses,safety,possible,already,additional};
+  const referenceMargin=expectedIncome>0?expectedIncome-predictedExpenses-safety-already:null;
+  return {income,expectedIncome,spent,recurring,deadlines,pace,statistical,explicitBudget,committed,predictedExpenses,safety,possible,already,additional,referenceMargin};
 }
 
 function profileAssets(name){
@@ -4589,12 +4654,21 @@ function pacQuote(g){
   if(quote&&quote.price>0&&quote.asOf&&quote.asOf<=today()&&quote.currency==='EUR'&&Math.abs(Number(quote.price)-saved)<0.000001)return quote;
   return null;
 }
+function comparablePacQuote(group){
+  const quote=pacQuote(group);
+  return quote&&group.lots.every(lot=>lot.date&&lot.date<=quote.asOf)?quote:null;
+}
+function comparablePortfolioQuotes(groups){
+  if(!groups.length)return false;
+  const date=comparablePacQuote(groups[0])?.asOf;
+  return Boolean(date&&groups.every(group=>comparablePacQuote(group)?.asOf===date));
+}
 function pacGap(value,cost){
   const delta=value-cost;
   return (delta>0?'+':'')+eur(delta)+(cost>0?' · '+new Intl.NumberFormat('it-IT',{style:'percent',maximumFractionDigits:2,signDisplay:'exceptZero'}).format(delta/cost):'');
 }
 function investmentGroupRow(g){
-  const quote=pacQuote(g);
+  const quote=comparablePacQuote(g);
   return `<button class="holding-group" data-investment-key="${escapeHTML(g.key)}" onclick="openInvestmentDetail(encodeURIComponent(this.dataset.investmentKey))">
     <div class="account-icon"><i data-lucide="chart-no-axes-combined"></i></div>
     <div class="holding-main"><b>${escapeHTML(g.name||g.isin||g.key)}</b><small>${g.lots.length} ${g.lots.length===1?'acquisto':'acquisti'} · ${quote?'Prezzo del '+escapeHTML(quoteDateLabel(quote)):'Quotazione datata assente'}</small></div>
@@ -4697,12 +4771,12 @@ function renderPacProfile(owner){
   const month=monthKey(),pastMonths=new Set(lastMonths(7).slice(0,-1));
   const purchaseTotal=rows=>rows.reduce((sum,row)=>sum+(Number(row.shares)||0)*(Number(row.buyPrice)||0),0);
   const last=valid.reduce((max,row)=>row.date>max?row.date:max,'');
-  const valued=groups.filter(pacQuote).length;
+  const valued=groups.filter(comparablePacQuote).length;
   const set=(id,value)=>{const el=document.getElementById('profile-'+id);if(el)el.textContent=value;};
   set('pac-title',groups.length===1?groups[0].name||groups[0].key:'Portafoglio ETF');
   set('pac-subtitle',groups.length?`${lots.length} acquisti · ${groups.length} ${groups.length===1?'strumento':'strumenti'}`:'Nessun acquisto registrato');
   set('invest-current',groups.length?eur(total('value')):'—');
-  set('invest-pl-inline',groups.length&&valued===groups.length?pacGap(total('value'),total('cost')):groups.length?`Quotazioni datate per ${valued} di ${groups.length} ETF`:'');
+  set('invest-pl-inline',comparablePortfolioQuotes(groups)?pacGap(total('value'),total('cost')):groups.length?(valued===groups.length?'Quotazioni di date diverse':`Quotazioni utilizzabili per ${valued} di ${groups.length} ETF`):'');
   set('invest-cost',eur(total('cost')));
   set('invest-month',eur(purchaseTotal(valid.filter(row=>row.date.slice(0,7)===month))));
   set('invest-average',eur(purchaseTotal(valid.filter(row=>pastMonths.has(row.date.slice(0,7))))/6));
@@ -4717,7 +4791,7 @@ function openInvestmentDetail(encoded){
   openPacKey=key;
   document.getElementById('panel-investment-detail').classList.add('open');document.body.style.overflow='hidden';
   document.getElementById('investment-detail-title').textContent=g.name||g.isin||key;
-  const quote=pacQuote(g),price=g.shares?g.value/g.shares:0;
+  const quote=comparablePacQuote(g),price=g.shares?g.value/g.shares:0;
   const date=quote?escapeHTML(quoteDateLabel(quote)):'';
   document.getElementById('investment-detail-content').innerHTML=`
     <div class="investment-live-card"><div class="investment-live-head">
@@ -4818,7 +4892,8 @@ function installmentDebtRemaining(d){
   return Math.max(0,(+d.total||0)-installmentDebtPaymentsTotal(d));
 }
 function installmentDebtNextDue(d){
-  const count=(d.payments||[]).length;
+  if(Math.round(installmentDebtRemaining(d)*100)<=0)return '';
+  const count=installmentDebtPaidInstallments(d);
   const first=String(d.firstDate||'');
   if(!first)return '';
   return civilDateAtMonthOffset(first,count*installmentDebtFrequencyMonths(d.frequency));
@@ -4826,7 +4901,7 @@ function installmentDebtNextDue(d){
 function installmentDebtPaidInstallments(d){
   const amt=+d.installmentAmount||0;
   if(amt<=0)return (d.payments||[]).length;
-  return Math.min(+d.installments||0,Math.floor(installmentDebtPaymentsTotal(d)/amt));
+  return Math.min(+d.installments||0,Math.floor(Math.round(installmentDebtPaymentsTotal(d)*100)/Math.max(1,Math.round(amt*100))));
 }
 function installmentDebtProgress(d){
   const total=+d.total||0;
@@ -5078,7 +5153,7 @@ function avgCompletedCommonSaving(n=6){
 function analysisPersonalWealth(name){return personalNetWorth(name);}
 function personalLiquidReserve(name){
   const accounts=(state.accounts||[]).filter(x=>x.owner===name&&x.type!=='liability').reduce((a,x)=>a+(+x.balance||0),0);
-  const deposits=(state.contiDeposito||[]).filter(x=>x.partner===name).reduce((a,x)=>a+(+x.amount||0),0);
+  const deposits=(state.contiDeposito||[]).filter(x=>x.partner===name&&!x.maturity).reduce((a,x)=>a+(+x.amount||0),0);
   return Math.max(0,accounts+deposits);
 }
 function personalInvestmentValue(name){
@@ -5129,9 +5204,9 @@ function monthlySeriesFromSnapshots(owner,n=12){
   const byMonth=new Map();
   const collect=(rows,estimated)=>{
     (rows||[]).filter(row=>row.owner===owner&&row.date&&row.value!=null&&Number.isFinite(Number(row.value)))
-      .sort((a,b)=>a.date.localeCompare(b.date))
+      .sort((a,b)=>Number(Boolean(a.capturedAt))-Number(Boolean(b.capturedAt))||a.date.localeCompare(b.date))
       .forEach(row=>byMonth.set(row.date.slice(0,7),{
-        value:Number(row.value),date:row.date,quoteDate:row.quoteDate,components:row.components,estimated
+        value:Number(row.value),date:row.date,capturedAt:row.capturedAt,quoteDate:row.quoteDate,components:row.components,estimated
       }));
   };
   collect(state.reconstructedPortfolioSnapshots,true);
@@ -5141,10 +5216,14 @@ function monthlySeriesFromSnapshots(owner,n=12){
     return {month,value:null,...byMonth.get(month)};
   });
 }
+function snapshotQuality(row,common=false){
+  if(row.estimated)return 'Stima';
+  return (common?row.month_closed_at:row.capturedAt)?'Definitivo':'Provvisorio';
+}
 function renderWealthSeriesTable(id,series){
   const body=document.querySelector('#'+id+' tbody');
   if(!body)return;
-  body.innerHTML=series.map(row=>`<tr><th scope="row">${monthLabel(row.month)}</th><td>${row.value==null?'—':eur(row.value)}</td><td>${row.value==null?'Assente':row.estimated?'Stima':'Rilevazione'}</td></tr>`).join('');
+  body.innerHTML=series.map(row=>`<tr><th scope="row">${monthLabel(row.month)}</th><td>${row.value==null?'—':eur(row.value)}</td><td>${row.value==null?'Assente':snapshotQuality(row)}</td></tr>`).join('');
 }
 function wealthComparisonPair(rows,fromMonth,toMonth,changed){
   if(rows.length<2)return [];
@@ -5216,16 +5295,16 @@ function renderWealthComparison(changed){
   const dayFormat=new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',timeZone:'Europe/Rome'});
   const describe=row=>{
     if(row.estimated)return 'Stima dai dati BIL';
-    const recorded=common?row.captured_at:row.date&&row.date+'T12:00:00+01:00';
+    const recorded=common?(row.month_closed_at||row.captured_at):row.capturedAt||(row.date&&row.date+'T12:00:00+01:00');
     const date=recorded?dayFormat.format(new Date(recorded)):'';
-    return `${common&&!row.month_closed_at?'Rilevazione disponibile':'Snapshot'}${date?' · '+date:''}`;
+    return `${snapshotQuality(row,common)}${date?' · '+date:''}`;
   };
   host.innerHTML=`
     <div class="wealth-comparison-values">
       ${[from,to].map(row=>`<div><span>${monthLabel(row.month)}</span><strong>${eur(row.value)}</strong><small>${describe(row)}</small></div>`).join('')}
     </div>
     <div class="wealth-comparison-delta">
-      <span>${from.estimated||to.estimated?'Variazione stimata':'Variazione'}</span><strong>${signedCurrency(delta)}</strong><small>${percent}</small>
+      <span>${from.estimated||to.estimated?'Variazione stimata':snapshotQuality(from,common)==='Provvisorio'||snapshotQuality(to,common)==='Provvisorio'?'Variazione provvisoria':'Variazione'}</span><strong>${signedCurrency(delta)}</strong><small>${percent}</small>
     </div>`;
   host.insertAdjacentHTML('beforeend',wealthChangeDetails(from,to,common));
 }
@@ -5478,12 +5557,26 @@ function renderAnalytics(){
   ].map(([l,v,i,neg])=>`<div class="composition-row"><div><i data-lucide="${i}"></i><span>${l}</span></div><b class="${neg&&v>0?'negative':''}">${neg&&v>0?'-':''}${eur(v)}</b></div>`).join('');
 
   const range=document.documentElement.dataset.bilLayout==='classic'?12:([6,12,24].includes(Number(document.getElementById('bil-wealth-range')?.value))?Number(document.getElementById('bil-wealth-range').value):12);
+  const forecastHost=document.getElementById('bil-analysis-projection');
+  if(forecastHost){
+    const p=personalSavingPotential(name);
+    forecastHost.innerHTML=`<div class="bd-head"><div><h3>Margine previsto · ${monthLabel(monthKey())}</h3>
+      <p>Entrate attese, spese previste, riserva e risparmi già accantonati.</p></div><strong>${p.referenceMargin==null?'—':eur(p.referenceMargin)}</strong></div>
+      <div class="bh-forecast-detail"><span>Entrate ${p.income>0?'registrate':'stimate'} <b>${eur(p.expectedIncome)}</b></span>
+      <span>Spese previste <b>${eur(p.predictedExpenses)}</b></span>
+      <span>Ricorrenti da pagare <b>${eur(p.recurring)}</b></span>
+      <span>Scadenze aperte <b>${eur(p.deadlines)}</b></span>
+      <span>Già accantonato <b>${eur(p.already)}</b></span>
+      <span>Riserva prudenziale <b>${eur(p.safety)}</b></span></div>`;
+  }
   const series=monthlySeriesFromSnapshots(name,range),months=series.map(x=>x.month);
   renderWealthSeriesTable('analysis-history-table',series);
   const captured=series.filter(x=>x.value!=null&&!x.estimated).length;
   const estimated=series.filter(x=>x.estimated).length;
   const quality=document.getElementById('analysis-history-quality'),title=document.getElementById('analysis-history-title');
-  if(quality)quality.textContent=[captured&&`${captured} snapshot`,estimated&&(estimated===1?'1 stima':`${estimated} stime`)].filter(Boolean).join(' · ')||'Nessuna rilevazione disponibile';
+  const definitive=series.filter(row=>row.capturedAt&&!row.estimated).length;
+  const provisional=captured-definitive;
+  if(quality)quality.textContent=[definitive&&`${definitive} definitivi`,provisional&&`${provisional} provvisori`,estimated&&(estimated===1?'1 stima':`${estimated} stime`)].filter(Boolean).join(' · ')||'Nessuna rilevazione disponibile';
   const estimateNote=document.getElementById('analysis-history-estimate-note');
   if(estimateNote)estimateNote.hidden=!estimated;
   renderWealthComparison();
@@ -5986,10 +6079,28 @@ async function bilInvokeBankFunction(name,body={}){
   return data||{};
 }
 function bankCurrentOwner(){return currentLoggedPartner()||'Il tuo profilo'}
+let bankReconnectReturned=false;
+function bankConsentKey(){return window.__currentUserId?`bil_revolut_consent_expired_${window.__currentUserId}`:''}
+function bankConsentExpired(){const key=bankConsentKey();return Boolean(key&&localStorage.getItem(key))}
+function setBankConsentExpired(expired){
+  const key=bankConsentKey();if(!key)return;
+  if(expired)localStorage.setItem(key,'1');else localStorage.removeItem(key);
+}
 function renderBankSyncStatus(data){
   const status=document.getElementById('bank-sync-status'),connect=document.getElementById('bank-connect-btn'),sync=document.getElementById('bank-sync-btn');
   if(!status||!connect||!sync)return;
   const connected=!!data?.connected, owner=bankCurrentOwner();
+  if(bankReconnectReturned&&connected&&bankConsentKey()){
+    setBankConsentExpired(false);
+    bankReconnectReturned=false;
+  }
+  if(bankConsentExpired()){
+    status.textContent=`${owner} · Consenso scaduto · Ricollega Revolut`;
+    connect.textContent='Ricollega';
+    connect.setAttribute('aria-label',`Ricollega Revolut di ${owner}`);
+    sync.classList.add('is-hidden');
+    return;
+  }
   status.textContent=connected?(data.lastSync?`${owner} · collegato · ultimo sync ${new Date(data.lastSync).toLocaleString('it-IT')}`:`${owner} · collegato · pronto a sincronizzare`):`${owner} · non collegato`;
   connect.textContent=connected?'Ricollega':'Collega';
   connect.setAttribute('aria-label',`${connected?'Ricollega':'Collega'} Revolut di ${owner}`);
@@ -6004,7 +6115,8 @@ async function refreshBankSyncStatus(){
   }catch(err){
     console.warn('Stato Revolut non disponibile',err);
     const status=document.getElementById('bank-sync-status');
-    if(status)status.textContent='Stato non disponibile · riprova';
+    if(bankConsentExpired())renderBankSyncStatus(null);
+    else if(status)status.textContent='Stato non disponibile · riprova';
     throw err;
   }
 }
@@ -6032,13 +6144,15 @@ function renderRevolutReconciliation(){
   const host=document.getElementById('bank-sync-reconciliation');if(host){host.textContent='';host.hidden=true;}
 }
 async function syncRevolut(options={}){
-  const silent=!!options.silent, openOnNew=options.openOnNew!==false;
+  const silent=!!options.silent, openOnNew=options.openOnNew!==false, ownerId=window.__currentUserId;
   if(bankSyncBusy)return;bankSyncBusy=true;
   const btn=document.getElementById('bank-sync-btn');if(btn)btn.disabled=true;
   try{
     if(!silent)toast(`Sincronizzo Revolut di ${bankCurrentOwner()}…`);
     const recoveryFrom=options.fromDate||revolutRecoveryStart();
     const data=await bilInvokeBankFunction(BIL_BANK_FUNCTIONS.sync,{action:'sync',fromDate:recoveryFrom,since:recoveryFrom,lookbackDays:30,recovery:true});
+    if(ownerId!==window.__currentUserId)return null;
+    setBankConsentExpired(false);
     const rows=Array.isArray(data.transactions)?data.transactions:[];
     // BIL 13.4: some Enable Banking payloads expose the debit direction explicitly,
     // while others are most reliably identified by the signed amount. Accept either.
@@ -6057,7 +6171,7 @@ async function syncRevolut(options={}){
     // never silently discard a bank debit; transfers can be ignored/classified by the user.
     const batch=await addInboxItemsBatch(debitRows);
     const added=batch.added,duplicates=batch.duplicates;
-    await refreshBankSyncStatus();
+    await refreshBankSyncStatus().catch(()=>{});
     renderInboxHome();
     renderInboxPanel();
     renderMovements();
@@ -6074,7 +6188,16 @@ async function syncRevolut(options={}){
     else if(!silent && received && !debits) setTimeout(()=>toast('Movimenti ricevuti, ma nessuna uscita DBIT trovata'),1800);
     else if(!silent && !received) setTimeout(()=>toast(`Nessun movimento restituito da Revolut (${pages} pagine)`),1800);
     return {added,duplicates,received,debits,credits,accounts,pages};
-  }catch(err){console.error(err);if(!silent)toast(`Sincronizzazione non riuscita: ${err.message||err}`);return null}finally{bankSyncBusy=false;if(btn)btn.disabled=false}
+  }catch(err){
+    console.error(err);
+    if(ownerId!==window.__currentUserId)return null;
+    if(/session.*(?:expired|closed)|(?:expired|closed)[ _-]?session|consent.*expired/i.test(String(err.message||err))){
+      setBankConsentExpired(true);
+      renderBankSyncStatus(null);
+      if(!silent)toast('Consenso scaduto. Ricollega Revolut.');
+    }else if(!silent)toast(`Sincronizzazione non riuscita: ${err.message||err}`);
+    return null;
+  }finally{bankSyncBusy=false;if(btn)btn.disabled=false}
 }
 const BIL_AUTOSYNC_COOLDOWN_MS=15*60*1000;
 async function autoSyncRevolutOnOpen(){
@@ -6085,9 +6208,9 @@ async function autoSyncRevolutOnOpen(){
     if(Date.now()-last<BIL_AUTOSYNC_COOLDOWN_MS)return;
     const status=await bilInvokeBankFunction(BIL_BANK_FUNCTIONS.sync,{action:'status'});
     renderBankSyncStatus(status);
-    if(!status?.connected)return;
-    localStorage.setItem(key,String(Date.now()));
+    if(!status?.connected||bankConsentExpired())return;
     const result=await syncRevolut({silent:true,openOnNew:false});
+    if(result)localStorage.setItem(key,String(Date.now()));
     if(result?.added){
       renderInboxHome();
       renderMovements();
@@ -6099,6 +6222,7 @@ async function autoSyncRevolutOnOpen(){
 window.addEventListener('DOMContentLoaded',()=>{
   const q=new URLSearchParams(location.search);
   if(q.get('bank')==='connected'){
+    bankReconnectReturned=true;
     history.replaceState({},'',location.pathname+location.hash);
     setTimeout(()=>{toast(`Revolut di ${bankCurrentOwner()} collegato a BIL`);refreshBankSyncStatus()},900);
   }
@@ -6191,9 +6315,11 @@ function v108Icon(cat){return cat==='Benzina'?'fuel':cat==='Manutenzione'?'wrenc
 function v108Rows(id,year){
  const base=(garageEntries||[]).filter(x=>x.vehicleId===id&&(!year||String(x.date||'').startsWith(String(year))));
  const linkedLedgerIds=new Set(base.flatMap(x=>[x.ledgerExpenseId,x.sourceExpenseId]).filter(Boolean).map(String));
+ const inboxKeys=garageInboxKeys();
  const linkedInboxIds=new Set(base.map(x=>x.sourceInboxId).filter(Boolean).map(String));
+ const linkedBankKeys=new Set([...linkedInboxIds].map(id=>inboxKeys.get(id)).filter(Boolean));
  const linkedGarageIds=new Set(base.map(x=>String(x.id||'')));
- const led=carLedgerRows(id,year).filter(x=>!linkedLedgerIds.has(String(x.id))&&!linkedGarageIds.has(String(x.garageEntryId||''))&&!linkedInboxIds.has(String(x.inboxId||''))).map(x=>({id:'ledger-'+x.id,ledgerId:x.id,vehicleId:id,kind:'expense',name:x.desc||x.cat||'Auto',category:v108Category(x),amount:+x.amount||0,date:x.date,fromLedger:true,km:0,liters:0,notes:''}));
+ const led=carLedgerRows(id,year).filter(x=>!linkedLedgerIds.has(String(x.id))&&!linkedGarageIds.has(String(x.garageEntryId||''))&&!linkedInboxIds.has(String(x.inboxId||''))&&!linkedBankKeys.has(inboxKeys.get(String(x.inboxId||'')))).map(x=>({id:'ledger-'+x.id,ledgerId:x.id,vehicleId:id,kind:'expense',name:x.desc||x.cat||'Auto',category:v108Category(x),amount:+x.amount||0,date:x.date,fromLedger:true,km:0,liters:0,notes:''}));
  return [...base.map(x=>({...x,category:v108Category(x)})),...led].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
 function v108Stats(id,year=new Date().getFullYear()){
@@ -6216,17 +6342,38 @@ openVehicleDetail=function(id){
  openV105Panel('vehicle-detail');try{lucide.createIcons()}catch(_){}
 }
 openCarEntry=function(kind='expense',category='Altro'){
- if(!currentVehicleId)return;v108EditingCarEntry=null;const v=garageVehicles.find(x=>x.id===currentVehicleId);
+ if(!currentVehicleId)return;v108EditingCarEntry=null;renderGarageBudgetOwner(null);const v=garageVehicles.find(x=>x.id===currentVehicleId);
  document.getElementById('v105-car-entry-vehicle').value=currentVehicleId;document.getElementById('v105-car-entry-kind').value=kind;document.getElementById('v108-car-entry-id').value='';document.getElementById('v105-car-entry-title').textContent=kind==='deadline'?'Nuova scadenza':'Nuova spesa';document.getElementById('v105-car-entry-name').value=category==='Benzina'?'Benzina':category==='Manutenzione'?'Manutenzione':'';document.getElementById('v105-car-entry-amount').value='';document.getElementById('v105-car-entry-date').value=today();document.getElementById('v105-car-entry-km').value='';document.getElementById('v105-car-entry-liters').value='';document.getElementById('v108-car-entry-notes').value='';document.getElementById('v108-car-entry-category').value=category;document.getElementById('v108-entry-vehicle-name').textContent=v?.name||'Auto';document.getElementById('v105-car-liters-field').style.display=kind==='deadline'?'none':'block';document.getElementById('v108-delete-entry').style.display='none';openV105Panel('car-entry');try{lucide.createIcons()}catch(_){}
 }
+function garageLinkedLedger(entry){
+ const inboxKeys=garageInboxKeys();
+ const record=canonicalExpenseRecords().find(({x})=>garageMatchesExpense(entry,x,inboxKeys));
+ return record?.x;
+}
+function renderGarageBudgetOwner(row){
+ const field=document.getElementById('v108-garage-budget-field'),control=document.getElementById('v108-garage-budget-owner');
+ if(!field||!control)return;
+ const user=window.__currentUserId;
+ const assignedBySource=row&&(row.sourceOwnerId||(inboxItems||[]).some(item=>item.id===row.sourceInboxId&&item.status==='confirmed'));
+ const assignable=user&&row&&row.kind!=='deadline'&&!row.fromLedger&&!assignedBySource&&
+   !row.privacyMirror&&!row.sourceExpenseId&&!row.ledgerExpenseId&&!row.sourceInboxId&&!garageLinkedLedger(row)&&
+   (!row.budgetOwnerId||row.budgetOwnerId===user);
+ field.hidden=!assignable;
+ control.checked=Boolean(assignable&&row.budgetOwnerId===user);
+}
 function editCarEntry(id){
- const row=v108Rows(currentVehicleId).find(x=>String(x.id)===String(id));if(!row)return;v108EditingCarEntry=row;const v=garageVehicles.find(x=>x.id===currentVehicleId);document.getElementById('v105-car-entry-vehicle').value=currentVehicleId;document.getElementById('v105-car-entry-kind').value=row.kind||'expense';document.getElementById('v108-car-entry-id').value=row.id;document.getElementById('v105-car-entry-title').textContent=row.kind==='deadline'?'Modifica scadenza':'Modifica spesa';document.getElementById('v105-car-entry-name').value=row.name||'';document.getElementById('v105-car-entry-amount').value=row.amount||'';document.getElementById('v105-car-entry-date').value=String(row.date||today()).slice(0,10);document.getElementById('v105-car-entry-km').value=row.km||'';document.getElementById('v105-car-entry-liters').value=row.liters||'';document.getElementById('v108-car-entry-notes').value=row.notes||'';document.getElementById('v108-car-entry-category').value=v108Category(row);document.getElementById('v108-entry-vehicle-name').textContent=v?.name||'Auto';document.getElementById('v105-car-liters-field').style.display=row.kind==='deadline'?'none':'block';document.getElementById('v108-delete-entry').style.display='flex';openV105Panel('car-entry');try{lucide.createIcons()}catch(_){}
+ const row=v108Rows(currentVehicleId).find(x=>String(x.id)===String(id));if(!row)return;v108EditingCarEntry=row;renderGarageBudgetOwner(row);const v=garageVehicles.find(x=>x.id===currentVehicleId);document.getElementById('v105-car-entry-vehicle').value=currentVehicleId;document.getElementById('v105-car-entry-kind').value=row.kind||'expense';document.getElementById('v108-car-entry-id').value=row.id;document.getElementById('v105-car-entry-title').textContent=row.kind==='deadline'?'Modifica scadenza':'Modifica spesa';document.getElementById('v105-car-entry-name').value=row.name||'';document.getElementById('v105-car-entry-amount').value=row.amount||'';document.getElementById('v105-car-entry-date').value=String(row.date||today()).slice(0,10);document.getElementById('v105-car-entry-km').value=row.km||'';document.getElementById('v105-car-entry-liters').value=row.liters||'';document.getElementById('v108-car-entry-notes').value=row.notes||'';document.getElementById('v108-car-entry-category').value=v108Category(row);document.getElementById('v108-entry-vehicle-name').textContent=v?.name||'Auto';document.getElementById('v105-car-liters-field').style.display=row.kind==='deadline'?'none':'block';document.getElementById('v108-delete-entry').style.display='flex';openV105Panel('car-entry');try{lucide.createIcons()}catch(_){}
 }
 function v108FindLedger(id){for(const src of expenseReadSources()){const x=(state[src]||[]).find(e=>String(e.id)===String(id));if(x)return x}return null}
 saveCarEntry=async function(e){
  e.preventDefault();const vehicleId=document.getElementById('v105-car-entry-vehicle').value,kind=document.getElementById('v105-car-entry-kind').value,category=document.getElementById('v108-car-entry-category').value,name=document.getElementById('v105-car-entry-name').value.trim()||category,amount=+document.getElementById('v105-car-entry-amount').value||0,date=document.getElementById('v105-car-entry-date').value,km=+document.getElementById('v105-car-entry-km').value||0,liters=+document.getElementById('v105-car-entry-liters').value||0,notes=document.getElementById('v108-car-entry-notes').value.trim();
- if(v108EditingCarEntry){const old=v108EditingCarEntry;if(old.fromLedger){const l=v108FindLedger(old.ledgerId);if(l){Object.assign(l,{amount,date,cat:'Auto',desc:name,vehicleId,autoCategory:category})}}else{const g=garageEntries.find(x=>x.id===old.id);if(g){Object.assign(g,{kind,name,category,amount,date,km,liters,notes,updatedAt:new Date().toISOString()});const l=expenseRecordRows().find(x=>x.garageEntryId===g.id)||(g.ledgerExpenseId?v108FindLedger(g.ledgerExpenseId):null);if(l)Object.assign(l,{amount,date,cat:'Auto',desc:name,vehicleId,autoCategory:category})}}
- }else{const x={id:uid(),vehicleId,kind,name,category,amount,date,km,liters,notes,createdAt:new Date().toISOString()};garageEntries.push(x);if(kind!=='deadline'&&amount>0){const partner=currentLoggedPartner(),l={id:uid(),partner,paidBy:partner,amount,date,cat:'Auto',desc:name,vehicleId,garageEntryId:x.id,autoCategory:category,settlementStatus:'settled',splitMode:'payer'};l.scope='personal';l.domain='auto';storeExpense(l);x.ledgerExpenseId=l.id}}
+ if(v108EditingCarEntry){const old=v108EditingCarEntry;if(old.fromLedger){const l=v108FindLedger(old.ledgerId);if(l){Object.assign(l,{amount,date,cat:'Auto',desc:name,vehicleId,autoCategory:category})}}else{const g=garageEntries.find(x=>x.id===old.id);if(g){Object.assign(g,{kind,name,category,amount,date,km,liters,notes,updatedAt:new Date().toISOString()});const attribution=document.getElementById('v108-garage-budget-field');
+ if(attribution&&!attribution.hidden){
+  if(document.getElementById('v108-garage-budget-owner').checked)g.budgetOwnerId=window.__currentUserId;
+  else delete g.budgetOwnerId;
+ }
+ const l=garageLinkedLedger(g);if(l){g.ledgerExpenseId=l.id;Object.assign(l,{amount,date,cat:'Auto',desc:name,vehicleId,autoCategory:category})}}}
+ }else{const x={id:uid(),vehicleId,kind,name,category,amount,date,km,liters,notes,createdAt:new Date().toISOString()};garageEntries.push(x);if(kind!=='deadline'&&amount>0){const partner=currentLoggedPartner(),l={id:uid(),partner,paidBy:partner,amount,date,cat:'Auto',desc:name,vehicleId,garageEntryId:x.id,autoCategory:category,settlementStatus:'settled',splitMode:'payer'};l.scope='personal';l.domain='auto';storeExpense(l);x.ledgerExpenseId=l.id;x.sourceOwnerId=window.__currentUserId}}
  const v=garageVehicles.find(v=>v.id===vehicleId);if(v&&km>+v.km)v.km=km;await save();await saveAutomationPrefs();await saveSharedGarage();v108EditingCarEntry=null;renderHome();openVehicleDetail(vehicleId);toast('Voce Auto salvata');
 }
 let deletingCarEntry=false;
@@ -6234,7 +6381,7 @@ async function deleteCarEntry(){
   if(!v108EditingCarEntry||deletingCarEntry)return;
   const old=v108EditingCarEntry,vehicleId=currentVehicleId,user=window.__currentUserId;
   if(!await askConfirm('Elimina voce','Vuoi eliminare questa voce Auto?')||user!==window.__currentUserId||deletingCarEntry)return;
-  const linkedId=old.fromLedger?old.ledgerId:old.ledgerExpenseId||expenseRecordRows().find(x=>x.garageEntryId===old.id)?.id;
+  const linkedId=old.fromLedger?old.ledgerId:garageLinkedLedger(old)?.id;
   const expenseId=linkedId&&v108FindLedger(linkedId)?String(linkedId):null;
   const next=expenseId?expenseChangeState(expenseId,null):null;
   deletingCarEntry=true;
@@ -6535,16 +6682,7 @@ function v128ReconcileAutoLedger(){
   return changed;
 }
 function profileExpenseMovements(name){
-  const rows=[];
-  for(const {src,x} of canonicalExpenseRecords()){
-    const share=Number(expenseSplit(src,x)[name]||0);
-    if(share<=0)continue;
-    const domain=expenseDomain(src,x),shared=canonicalExpenseScope(src,x)==='shared';
-    rows.push({type:domain==='house'?'casa':domain==='auto'?'auto':shared?'comuni':'personali',
-      kind:'Spesa',id:x.id,date:x.date||(x.month?x.month+'-01':''),title:x.desc||x.cat||'Spesa',
-      sub:(x.cat||'Altro')+(shared?' · Tua quota':''),category:x.cat||'Altro',origin:x.inboxSource||'',amount:-share,src});
-  }
-  return rows.sort((a,b)=>b.date.localeCompare(a.date));
+  return movementsForView(allMovements().filter(row=>row.tx.kind==='expense'),name,'personal');
 }
 function v128RenderProfileMovements(name){
   const box=document.getElementById('profile-expense-list');if(!box)return;
