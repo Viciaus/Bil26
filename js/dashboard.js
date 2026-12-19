@@ -167,7 +167,29 @@ renderPacHistory=function(slot,groups,owner){
   datasets.splice(0,datasets.length,bar('Differenza % sul costo',series.map(r=>r.returnRatio)));
   opt.scales.y.ticks.callback=pct;opt.plugins.tooltip.callbacks.label=c=>'Differenza sul costo: '+pct(c.parsed.y);
  }
- chart(chartKey,host.querySelector('canvas'),{type:'bar',data:{bilDrill:{kind:'pac',periods:series.map(r=>r.month),key:slot==='detail'?groups[0]?.key:null,percent:pref.mode==='ratio'},labels:series.map(r=>label(r.month)),datasets},options:opt});
+ const labelColors=[colors[0],colors[1]];
+ const endLabels={id:'bilPacEndLabels',afterDatasetsDraw(instance){
+  if(pref.mode!=='value')return;
+  const {ctx,chartArea}=instance;
+  const items=datasets.map((dataset,index)=>{
+   const last=dataset.data.findLastIndex(value=>value!=null);
+   const dot=last<0?null:instance.getDatasetMeta(index).data[last];
+   return dot?{index,y:dot.y,x:dot.x,label:index===0?'Capitale':'Valore'}:null;
+  }).filter(Boolean).sort((a,b)=>a.y-b.y);
+  ctx.save();ctx.font='600 11px system-ui';ctx.textBaseline='middle';
+  let previous=chartArea.top-16;
+  for(const item of items){
+   const edge=chartArea.bottom-(items.length-1-items.indexOf(item))*16-2;
+   const y=Math.min(edge,Math.max(chartArea.top+4,previous+16,item.y));
+   previous=y;
+   ctx.strokeStyle=ctx.fillStyle=labelColors[item.index];
+   ctx.beginPath();ctx.setLineDash([2,3]);ctx.moveTo(item.x+4,item.y);ctx.lineTo(chartArea.right+8,y);ctx.stroke();
+   ctx.fillText(item.label,chartArea.right+11,y);
+  }
+  ctx.restore();
+ }};
+ if(pref.mode==='value')opt.layout={padding:{right:62,top:4,bottom:3}};
+ chart(chartKey,host.querySelector('canvas'),{type:'bar',data:{bilDrill:{kind:'pac',periods:series.map(r=>r.month),key:slot==='detail'?groups[0]?.key:null,percent:pref.mode==='ratio'},labels:series.map(r=>label(r.month)),datasets},options:opt,plugins:[endLabels]});
 };
 function portfolioFacts(groups,now=today()){
  const total=sum(groups,'value'),cost=sum(groups,'cost');
@@ -200,6 +222,7 @@ function renderPortfolioDashboard(owner){
 }
 function compareDiagram(){
  const host=$('wealth-compare-result'),owner=secureOwner();if(!host||!owner)return;
+ if(host.querySelector('.bil-bridge'))return;
  const old=host.querySelector('.bd-comparison');old?.remove();
  const common=$('wealth-compare-scope')?.value==='common',fields=wealthComponentRows[common?'common':'personal'];
  const rows=common?(state.commonSnapshots||[]).filter(r=>r.month<monthKey()).map(r=>({...r,value:Number(r.value)})):monthlySeriesFromSnapshots(owner,24);
@@ -223,7 +246,7 @@ renderProfile=after(renderProfile,()=>{
  const w=netWorthBreakdown(owner),parts=wealthParts(w),positive=parts.filter(p=>p.value>0),debt=parts.reduce((a,p)=>a+Math.max(0,-p.value),0),assets=sum(positive,'value');
  host.innerHTML=metrics([['Attività',eur(assets)],['Passività',eur(debt)],['Patrimonio netto',eur(w.net)]])+bars(parts.map(p=>({...p,signed:true})),0,true)+'<p class="bd-note">Il grafico a ciambella mostra solo attività positive; le passività sono riportate separatamente. Nessun fondo comune è contato nel patrimonio personale.</p>';
  chart('profileAssets',$('profileAssetsChart'),positive.length?{type:'doughnut',data:{bilDrill:{kind:'composition'},labels:positive.map(p=>p.label),datasets:[{data:positive.map(p=>p.value),backgroundColor:positive.map((_,i)=>colors[i]),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,animation:false,cutout:'70%',plugins:{legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8}},tooltip:{callbacks:{label:c=>c.label+': '+eur(c.raw)+' · '+pct(c.raw/assets)}}}}}:null);
- if(window.BILNav)BILNav.refresh();
+ if(window.BILNav){BILNav.refresh();BILNav.profileWealthFocus?.()}
 });
 const originalLogout=logout;
 logout=async function(...args){

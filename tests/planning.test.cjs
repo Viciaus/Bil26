@@ -25,6 +25,7 @@ test('only recorded refunds enter the subtotal and incomplete periods compare li
 test('planning is available offline and its script loads before Home uses it',()=>{
  const html=fs.readFileSync('index.html','utf8'),sw=fs.readFileSync('sw.js','utf8');
  assert.ok(html.indexOf('src="js/planning.js?')<html.indexOf('src="js/home.js?'));
- assert.match(sw,/\.\/js\/planning\.js\?v=21\.8\.27/);
+ const version=html.match(/<meta content="([0-9.]+)" name="app-version"/)[1];
+ assert.ok(sw.includes('./js/planning.js?v='+version));
  assert.equal([...html.matchAll(/id="bil-payday"/g)].length,1);
 });

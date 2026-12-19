@@ -23,3 +23,15 @@ assert.equal(f.portfolioSummary('A').value,150);assert.equal(f.portfolioSummary(
 ctx.state.investimenti[0].lots[0].date='2026-12-10';
 assert.equal(f.portfolioSummary('A').gap,50);
 console.log('OK: preferenze, stima del margine, cambio anno, isolamento dei movimenti e quotazioni anteriori agli acquisti.');
+const spending=f.monthSpendingSeries('A','2026-02','2026-02-02',280,[
+ {kind:'expense',scope:'personal',owner:'A',date:'2026-02-01',amount:3.75},
+ {kind:'expense',scope:'shared',date:'2026-02-02',amount:5,meta:{split:{A:2.5,B:2.5}}},
+ {kind:'expense',scope:'personal',owner:'B',date:'2026-02-02',amount:100},
+ {kind:'expense',scope:'personal',owner:'A',date:'2026-02-03',amount:500},
+ {kind:'income',owner:'A',date:'2026-02-02',amount:1000}
+]);
+assert.equal(spending.days.length,28);
+assert.deepEqual(Array.from(spending.actual.slice(0,4)),[3.75,6.25,null,null]);
+assert.equal(spending.target[0],10);
+assert.equal(spending.target[27],280);
+assert.equal(spending.total,6.25);

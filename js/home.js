@@ -57,6 +57,47 @@ function renderWealth(owner){
  const gradient=c.getContext('2d').createLinearGradient(0,0,0,120);gradient.addColorStop(0,css.getPropertyValue('--air-chart-fill').trim()||'rgba(13,144,126,.09)');gradient.addColorStop(1,css.getPropertyValue('--air-chart-clear').trim()||'rgba(13,144,126,0)');
  charts.bhWealth=new Chart(c,{type:'line',data:{bilDrill:{kind:"wealth",periods:series.map(r=>r.month)},labels:series.map(r=>shortMonth(r.month)),datasets:[{data:series.map(r=>r.value),borderColor:color,backgroundColor:gradient,fill:true,borderWidth:2,tension:.16,spanGaps:false,pointRadius:series.map(r=>r.estimated?4:3),pointStyle:series.map(r=>r.estimated?'circle':'circle'),pointBackgroundColor:series.map(r=>r.estimated?estimate:color),segment:{borderDash:ctx=>series[ctx.p0DataIndex].estimated||series[ctx.p1DataIndex].estimated?[5,4]:undefined}}]},options:{responsive:true,maintainAspectRatio:false,animation:matchMedia('(prefers-reduced-motion: reduce)').matches?false:{duration:240},interaction:{mode:'nearest',intersect:false},onClick:(_,p)=>{if(p.length&&series[p[0].index]?.value!=null)pick(series[p[0].index].month)},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>currency(c.parsed.y)+' · '+(series[c.dataIndex].estimated?'Stima':'Snapshot')}}},scales:{x:{grid:{display:false},ticks:{color:muted,font:{size:10},maxTicksLimit:5,maxRotation:0}},y:{display:true,grid:{color:grid},ticks:{color:muted,font:{size:11},maxTicksLimit:4,callback:v=>new Intl.NumberFormat('it-IT',{notation:'compact',maximumFractionDigits:1}).format(v)+' €'}}}}});
 }
+function monthSpendingSeries(owner,period,asOf,budget,transactions=normalizedTransactions()){
+ const [year,month]=period.split('-').map(Number);
+ const last=new Date(Date.UTC(year,month,0)).getUTCDate();
+ const days=Array.from({length:last},(_,i)=>period+'-'+String(i+1).padStart(2,'0'));
+ const shares=new Map();
+ for(const row of transactions){
+  const date=String(row.date||'').slice(0,10);
+  if(row.kind!=='expense'||!date.startsWith(period)||date>asOf)continue;
+  shares.set(date,(shares.get(date)||0)+transactionPersonalShare(row,owner));
+ }
+ let total=0;
+ const actual=days.map(day=>{
+  if(day>asOf)return null;
+  total+=shares.get(day)||0;
+  return Math.round(total*100)/100;
+ });
+ return {days,actual,target:budget>0?days.map((_,i)=>Math.round(budget*(i+1)/last*100)/100):[],total:Math.round(total*100)/100};
+}
+function renderSpendingPlot(owner){
+ const host=$('bil-spending-plot');if(!host)return;
+ charts.bilSpending?.destroy();delete charts.bilSpending;
+ const k=monthKey(),budget=Number(state.monthlyBudget)||0;
+ const series=monthSpendingSeries(owner,k,today(),budget);
+ const choices=series.days.filter((_,i)=>series.actual[i]!=null);
+ host.innerHTML='<header class="bil-spending-head"><h3>Andamento delle uscite</h3><span data-summary-value>'+currency(series.total)+'</span></header>'+
+ '<div class="bil-spending-frame"><canvas role="img" aria-label="Uscite cumulative del mese rispetto al budget"></canvas></div>'+
+ '<div class="bil-spending-footer"><span><i></i>Spesa registrata</span>'+(budget>0?'<span class="budget"><i></i>Ritmo del budget</span>':'')+
+ '<label><span class="is-hidden">Dettaglio giorno</span><select aria-label="Apri le uscite del giorno"><option value="">Dettaglio giorno</option>'+choices.map(d=>'<option value="'+d+'">'+dateIT(d)+'</option>').join('')+'</select></label></div>';
+ host.querySelector('select').onchange=e=>{if(e.target.value)window.BILNav?.movements(e.target.value,'uscite')};
+ if(!window.Chart)return;
+ const css=getComputedStyle(document.documentElement),ink=css.getPropertyValue('--air-chart').trim()||'#087e72',muted=css.getPropertyValue('--muted').trim()||'#5b6871',grid=css.getPropertyValue('--air-chart-grid').trim()||'#e5e8eb';
+ const datasets=[{label:'Spesa registrata',data:series.actual,borderColor:ink,borderWidth:2.5,pointRadius:0,pointHoverRadius:5,pointHitRadius:18,stepped:'before'}];
+ if(series.target.length)datasets.push({label:'Ritmo del budget',data:series.target,borderColor:muted,borderDash:[4,5],borderWidth:1.5,pointRadius:0});
+ charts.bilSpending=new Chart(host.querySelector('canvas'),{
+  type:'line',data:{labels:series.days.map(d=>Number(d.slice(8))),datasets},
+  options:{responsive:true,maintainAspectRatio:false,animation:false,interaction:{mode:'index',intersect:false},
+   onClick:(_,points)=>{const index=points.find(p=>p.datasetIndex===0)?.index;if(index!=null&&series.actual[index]!=null)window.BILNav?.movements(series.days[index],'uscite')},
+   plugins:{legend:{display:false},tooltip:{callbacks:{title:items=>dateIT(series.days[items[0].dataIndex]),label:c=>c.dataset.label+' · '+currency(c.parsed.y)}}},
+   scales:{x:{ticks:{maxTicksLimit:6,font:{size:11},color:muted},grid:{display:false}},y:{beginAtZero:true,ticks:{maxTicksLimit:4,color:muted,callback:value=>currency(value)},grid:{color:grid}}}}
+ });
+}
 function forecastMargin(p){
  if(!(p.expectedIncome>0))return null;
  return p.referenceMargin??(p.expectedIncome-p.predictedExpenses-p.safety-p.already);
@@ -152,19 +193,20 @@ function renderNewHome(){
  if(!owner){clearHome();return;}
  if(document.documentElement.dataset.bilLayout==='classic')return;
  loadPrefs(owner);applyPrefs();
- for(const fn of [renderWealth,renderMonth,renderInsights,renderInvestments,renderGoals,renderRecent,renderCalendar]){
+ for(const fn of [renderMonth,renderSpendingPlot,renderWealth,renderInsights,renderInvestments,renderGoals,renderRecent,renderCalendar]){
   try{fn(owner)}catch(e){console.warn('BIL Home',fn.name,e)}
  }
  try{lucide.createIcons()}catch(_){}
 }
 function clearHome(){
- for(const id of ['bh-wealth-history','bh-savings','bh-forecast','bh-insights','bh-investments','bh-goals','bh-recent','bh-calendar','bh-preferences'])$(id)?.replaceChildren();
+ for(const id of ['bh-wealth-history','bil-spending-plot','bh-savings','bh-forecast','bh-insights','bh-investments','bh-goals','bh-recent','bh-calendar','bh-preferences'])$(id)?.replaceChildren();
  charts.bhWealth?.destroy();delete charts.bhWealth;
+ charts.bilSpending?.destroy();delete charts.bilSpending;
  prefsOwner=null;wealthOwner=null;calendarPick='';
 }
 const originalHome=renderHome;
 renderHome=function(...args){const result=originalHome.apply(this,args);renderNewHome();return result};
 const originalLogout=logout;
 logout=async function(...args){const result=await originalLogout.apply(this,args);clearHome();return result};
-if(typeof module!=='undefined'&&module.exports)module.exports={normalizePrefs,forecastMargin,calendarDayKeys,homeRecentRows,portfolioSummary};
+if(typeof module!=='undefined'&&module.exports)module.exports={normalizePrefs,forecastMargin,calendarDayKeys,homeRecentRows,portfolioSummary,monthSpendingSeries};
 })();

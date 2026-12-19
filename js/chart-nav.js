@@ -19,6 +19,7 @@ function chartRoute(kind,index,dataset,meta={}){
  case 'wealth':return {type:'wealth',period};
  case 'common':return {type:'common',period};
  case 'house-month':return {type:'house-month',period};
+ case 'house-month-category':return {type:'house-month-category',period,category:label};
  case 'house-category':return {type:'house-category',year:meta.year,category:label};
  case 'allocation':return {type:'investment',key:meta.keys?.[index]};
  case 'composition':return {type:'wealth-tab',tab:componentRoute(label)};
@@ -49,7 +50,7 @@ function wealthTab(tab='overview',target){
 }
 let lastOwner=null;
 function clear(){
- for(const id of ['bil-snapshot-focus','bil-snapshot-list','bil-liquid-accounts','bil-liability-accounts','bil-pac-drill']){const h=$(id);if(h){h.replaceChildren();if(id==='bil-snapshot-focus'||id==='bil-pac-drill')h.hidden=true}}
+ for(const id of ['bil-profile-wealth-focus','bil-snapshot-focus','bil-snapshot-list','bil-liquid-accounts','bil-liability-accounts','bil-pac-drill']){const h=$(id);if(h){h.replaceChildren();if(id==='bil-snapshot-focus'||id==='bil-pac-drill')h.hidden=true}}
  document.querySelectorAll('.bil-pac-drill,.bil-goal-drill,.bil-auto-drill').forEach(x=>x.remove());lastOwner=null;
 }
 function refresh(){
@@ -88,6 +89,31 @@ function movements(period='',filter='all',category='',mode='personal',scope=''){
   requestAnimationFrame(()=>chip.scrollIntoView({block:'nearest',inline:'nearest'}));
  }else renderMovements();
  scroll($('movement-chips'));
+}
+function profileWealthFocus(period){
+ const name=currentLoggedPartner(),host=$('bil-profile-wealth-focus');
+ if(!host||!name)return;
+ const rows=monthlySeriesFromSnapshots(name,12).filter(row=>row.value!=null);
+ const old=host.querySelector('select')?.value;
+ const selected=rows.find(row=>row.month===(period||old))||rows.at(-1);
+ if(!selected){host.replaceChildren();return;}
+ const index=rows.indexOf(selected);
+ const previous=rows[index-1];
+ const picker=document.createElement('select');
+ picker.setAttribute('aria-label','Mese del patrimonio personale');
+ picker.replaceChildren(...rows.slice().reverse().map(row=>new Option(monthLabel(row.month),row.month)));
+ picker.value=selected.month;picker.onchange=()=>profileWealthFocus(picker.value);
+ const head=document.createElement('div');head.className='bil-profile-wealth-point';
+ const value=document.createElement('strong');value.textContent=eur(selected.value);
+ const quality=document.createElement('small');quality.textContent=snapshotQuality(selected);
+ head.append(picker,value,quality);host.replaceChildren(head);
+ if(previous){
+  const details=document.createElement('details');details.className='bil-profile-wealth-delta';details.open=Boolean(period);
+  const title=document.createElement('summary');title.textContent='Cosa è cambiato';
+  const changes=document.createElement('div');
+  changes.innerHTML=wealthChangeDetails(previous,selected,false);
+  details.append(title,changes);host.append(details);
+ }
 }
 function historical(period){
  wealthTab('overview');
@@ -128,9 +154,10 @@ function open(route,chart){
  if(!route)return;
  switch(route.type){
  case 'movements':return movements(route.period,route.filter,route.category);
- case 'wealth':return historical(route.period);
+ case 'wealth':return chart?.canvas?.id==='profileWealthTrendChart'?profileWealthFocus(route.period):historical(route.period);
  case 'wealth-tab':return wealthTab(route.tab,route.tab==='deposits'?'profile-deposit-list':route.tab==='etf'?'profile-pac-title':route.tab==='debts'?'profile-debt-list':'bil-liquid-accounts');
  case 'house-month':go('house');return openMonthDetail(route.period);
+ case 'house-month-category':return movements(route.period,'casa',route.category,'total','shared');
  case 'house-category':go('house');return openHouseYearCategory(route.year,encodeURIComponent(route.category));
  case 'investment':if(route.key){wealthTab('etf');return openInvestmentDetail(encodeURIComponent(route.key))}return wealthTab('etf');
  case 'common':go('goals');return openWealthComparisonForMonth(route.period);
@@ -153,7 +180,7 @@ function autoCategory(category){
  if(!rows.length){const p=document.createElement('p');p.textContent='Nessuna spesa registrata.';h.append(p)}
  host.append(h);scroll(h);
 }
-root.BILNav=Object.assign(api,{open,wealthTab,selectWealthTab,refresh,clear,movements,historical,autoCategory});
+root.BILNav=Object.assign(api,{open,wealthTab,selectWealthTab,refresh,clear,movements,historical,profileWealthFocus,autoCategory});
 document.addEventListener('click',e=>{const b=e.target.closest('#bd-profile-wealth button[data-bd-index],#bd-wealth button[data-bd-index],#bd-wealth-explorer button[data-bd-index],.bd-comparison button[data-bd-index]');if(b){const label=b.querySelector('.bd-bar-label span')?.textContent;if(b.closest('.bd-comparison')&&$('wealth-compare-scope')?.value==='common'){go(label.includes('Fondi')?'objectives':'goals');return;}open({type:'wealth-tab',tab:componentRoute(label)});}});
 if(!root.Chart)return;
 Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,system-ui,sans-serif';Chart.defaults.font.size=13;Chart.defaults.color=getComputedStyle(document.documentElement).getPropertyValue('--muted').trim()||'#516178';Chart.defaults.elements.line.borderWidth=2.6;Chart.defaults.elements.point.hitRadius=12;Chart.defaults.elements.point.hoverRadius=6;

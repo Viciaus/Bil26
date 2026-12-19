@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.27';
+const APP_VERSION='21.8.28';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -589,10 +589,13 @@ function editMovement(m){
   else if(m.src==='stipendi')openIncomeEdit(m.id);
   else if(['fondoCasa','fondoViaggi','custom'].includes(m.src))openContributionEdit(m.src,m.id,m.pi??-1);
 }
-function movementOriginBadge(m){return m?.origin==='openbanking'?'<span class="movement-origin-badge">Revolut</span>':''}
+function movementOriginBadge(m){
+  const label=m?.origin==='openbanking'?'Revolut':m?.origin==='applepay'?'Apple Pay':'';
+  return label?`<span class="movement-origin-badge">${label}</span>`:'';
+}
 function movementScopeBadge(m){const map={comuni:['Noi','shared'],casa:['Casa','house'],auto:['Auto','auto'],personali:['Personale','personal'],entrate:['Entrata','income'],versamenti:['Obiettivo','saving']};const x=m.tx?.meta?.unassignedGarage?['Auto · quota da attribuire','auto']:map[m.type]||['Movimento',''];return `<span class="v165-movement-context ${x[1]}"><i></i>${x[0]}</span>`}
-function movementRow(m,allowDelete=true){
-  return `<button class="row tap-row movement-row-v128 v164-movement-row v165-movement-row" style="width:100%;background:transparent;text-align:left" onclick='editMovement(${escapeHTML(JSON.stringify(m))})'><div class="row-icon"><i data-lucide="${movementIcon(m)}"></i></div><div class="row-main"><div class="row-title">${escapeHTML(m.title)}</div><div class="row-sub v165-row-meta">${movementScopeBadge(m)}<span>${dateIT(m.date)}</span>${m.tx?.budgetMonth&&m.tx.budgetMonth!==m.date.slice(0,7)?`<span>Competenza ${monthLabel(m.tx.budgetMonth,true)}</span>`:''}${movementOriginBadge(m)}</div></div><div class="row-amount ${m.amount>=0?'positive':''}">${m.amount>=0?'+':''}${eur(m.amount)}</div></button>`;
+function movementRow(m,allowDelete=true,showDate=true){
+  return `<button class="row tap-row movement-row-v128 v164-movement-row v165-movement-row" style="width:100%;background:transparent;text-align:left" onclick='editMovement(${escapeHTML(JSON.stringify(m))})'><div class="row-icon"><i data-lucide="${movementIcon(m)}"></i></div><div class="row-main"><div class="row-title">${escapeHTML(m.title)}</div><div class="row-sub v165-row-meta">${movementScopeBadge(m)}${m.category&&m.tx?.kind==='expense'?`<span>${escapeHTML(m.category)}</span>`:''}${showDate?`<span>${dateIT(m.date)}</span>`:''}${m.tx?.budgetMonth&&m.tx.budgetMonth!==m.date.slice(0,7)?`<span>Competenza ${monthLabel(m.tx.budgetMonth,true)}</span>`:''}${movementOriginBadge(m)}</div></div><div class="row-amount ${m.amount>=0?'positive':''}">${m.amount>=0?'+':''}${eur(m.amount)}</div></button>`;
 }
 function escapeHTML(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
@@ -3604,6 +3607,8 @@ function pendingBankMovementHTML(){
 }
 function renderMovements(){
   if(document.getElementById('transfer-history')?.open)loadAccountTransfers();
+  const review=document.getElementById('bil-movement-review-count');
+  if(review)review.textContent=pendingInbox().length;
   const mode=document.getElementById('bil-movement-mode')?.value||'personal';
   const all=movementsForView(allMovements(),currentLoggedPartner(),mode);
   const criteria=readBilMovementCriteria(all),arr=all.filter(row=>bilMovementMatches(row,criteria));
@@ -3639,7 +3644,17 @@ function renderMovements(){
   const results=document.getElementById('bil-movement-results');
   if(results)results.textContent=customFilter?((criteria.scope==='shared'?'Noi · ':'')+(criteria.day?dateIT(criteria.day)+' · ':'')+(criteria.category?criteria.category+' · ':'')+(arr.length===1?'1 movimento registrato':arr.length+' movimenti registrati')):'';
   let groups={};arr.forEach(m=>{let k=movementPeriod(m,criteria.basis)||'Senza data';(groups[k]??=[]).push(m)});
-  let html=Object.keys(groups).sort().reverse().map(k=>`<div class="month-title v164-month-title">${k==='Senza data'?k:monthLabel(k)}<span>${groups[k].length}</span></div><div class="card list v128-movement-list">${groups[k].map(x=>movementRow(x)).join('')}</div>`).join('');
+  let html=Object.keys(groups).sort().reverse().map(k=>{
+    const dates=new Map();
+    for(const row of groups[k]){
+      const date=String(row.date||'').slice(0,10);
+      if(!dates.has(date))dates.set(date,[]);
+      dates.get(date).push(row);
+    }
+    const days=[...dates].map(([date,rows])=>`<div class="bil-register-day"><h3>${date?dateIT(date):'Senza data'}</h3>
+      <div class="list v128-movement-list">${rows.map(row=>movementRow(row,true,false)).join('')}</div></div>`).join('');
+    return `<section class="bil-register-month"><h2 class="month-title v164-month-title">${k==='Senza data'?k:monthLabel(k)}<span>${groups[k].length}</span></h2>${days}</section>`;
+  }).join('');
   if(!html){
     const labels={all:'movimenti',casa:'spese Casa',auto:'spese Auto',comuni:'spese Noi',personali:'spese personali',entrate:'entrate',versamenti:'versamenti'},label=labels[movementFilter]||'movimenti';
     const searched=customFilter;
@@ -3911,7 +3926,7 @@ function smartGoalCard(x){
       <div class="goal-smart-main"><b>${escapeHTML(x.g.name)}</b><small>${Math.round(pct)}% · ${dateCopy}</small></div>
       <span class="goal-priority p${x.setting.priority}">${x.priorityLabel}</span>
     </div>
-    <div class="goal-smart-money"><strong>${eur(x.current)}</strong><span>di ${eur(x.g.target)}</span></div>
+    <div class="goal-smart-money"><strong>${eur(x.current)}</strong><span>${x.g.target?(x.remaining>0?eur(x.remaining)+' mancanti':'Raggiunto'):'Da accantonare'}</span></div>
     <div class="goal-modern-progress"><span style="width:${pct}%"></span></div>
     <div class="goal-smart-foot"><span>${monthlyCopy}</span><b>${x.eta}</b></div>
   </button>`;
@@ -4012,15 +4027,30 @@ function availableHouseYears(){
 function renderHouseYearPie(){
   const sel=document.getElementById('house-year-select');if(!sel)return;
   const years=availableHouseYears(),previous=sel.value;
-  sel.innerHTML=years.map(y=>`<option value="${y}">${y}</option>`).join('');
-  sel.value=years.includes(previous)?previous:(years.includes(String(new Date().getFullYear()))?String(new Date().getFullYear()):years[0]);
-  const year=sel.value||String(new Date().getFullYear()),totals={};
-  canonicalHouseExpenseRefs().filter(x=>(x.month||x.date||'').startsWith(year)).forEach(x=>{const cat=normalizeHouseCategory(x.cat);totals[cat]=(totals[cat]||0)+(+x.amount||0)});
-  const entries=Object.entries(totals).sort((a,b)=>b[1]-a[1]),total=entries.reduce((a,x)=>a+x[1],0);
+  sel.innerHTML='<option value="month">Questo mese</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  sel.value=years.includes(previous)?previous:'month';
+  const monthly=sel.value==='month',year=sel.value,period=monthKey(),totals=monthly?houseCategoryMonthTotals(period):{};
+  if(!monthly)canonicalHouseExpenseRefs().filter(x=>(x.month||x.date||'').startsWith(year)).forEach(x=>{const cat=normalizeHouseCategory(x.cat);totals[cat]=(totals[cat]||0)+(+x.amount||0)});
+  const palette=['#2c7c75','#4958a8','#a16a38','#71824b','#8c6398','#3d7fa6','#a45165','#63837d','#8c7c68','#646b78'];
+  const entries=Object.entries(totals).filter(([,amount])=>amount>0).sort((a,b)=>b[1]-a[1]);
+  const total=entries.reduce((a,[,amount])=>a+amount,0);
   const totalEl=document.getElementById('house-year-total');if(totalEl)totalEl.textContent=eur(total);
   const canvas=document.getElementById('houseYearPie');
-  if(canvas&&window.Chart){charts.houseYearPie?.destroy();charts.houseYearPie=new Chart(canvas,{type:'doughnut',data:{bilDrill:{kind:'house-category',year},labels:entries.map(x=>x[0]),datasets:[{data:entries.map(x=>x[1]),backgroundColor:['#0a84ff','#32ade6','#30d158','#ff9f0a','#bf5af2','#ff453a','#64d2ff','#ffd60a','#5e5ce6','#8e8e93'],borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:'72%',layout:{padding:8},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${eur(ctx.raw)}`}}}}})}
-  const leg=document.getElementById('house-year-legend');if(leg)leg.innerHTML=entries.length?entries.map(([n,v])=>`<button class="barrow click-card" style="width:100%;background:transparent;text-align:left" onclick="openHouseYearCategory('${year}','${encodeURIComponent(n)}')"><div class="barlabel">${escapeHTML(n)}</div><div class="barvalue">${eur(v)} · ${total?Math.round(v/total*100):0}%</div></button>`).join(''):`<div class="empty">Nessuna spesa Casa registrata per ${year}.</div>`;
+  if(canvas&&window.Chart){
+    charts.houseYearPie?.destroy();
+    charts.houseYearPie=new Chart(canvas,{type:'doughnut',data:{bilDrill:{kind:monthly?'house-month-category':'house-category',year,periods:entries.map(()=>period)},
+      labels:entries.map(x=>x[0]),datasets:[{data:entries.map(x=>x[1]),backgroundColor:entries.map((_,i)=>palette[i%palette.length]),borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'75%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label} · ${eur(c.raw)}`}}}}});
+  }
+  const leg=document.getElementById('house-year-legend');
+  if(leg){
+    leg.innerHTML=entries.length?entries.map(([label,value],i)=>`<button class="bil-house-key" type="button" data-index="${i}"><i style="--swatch:${palette[i%palette.length]}"></i><span>${escapeHTML(label)}</span><strong>${eur(value)}</strong><small>${Math.round(value/total*100)}%</small></button>`).join(''):'<p class="bd-note">Nessuna spesa per il periodo selezionato.</p>';
+    leg.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+      const [label]=entries[Number(button.dataset.index)];
+      if(monthly)BILNav.movements(period,'casa',label,'total','shared');
+      else openHouseYearCategory(year,encodeURIComponent(label));
+    });
+  }
   lucide.createIcons();
 }
 
@@ -4219,7 +4249,7 @@ function toggleHouseMonth(k){
 }
 
 function renderHouseTrend(year){
-  year=String(year||new Date().getFullYear());
+  year=/^\d{4}$/.test(String(year))?String(year):String(new Date().getFullYear());
   const months=Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`);
   const labels=['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'];
   const values=months.map(k=>canonicalHouseExpenseRefs().filter(x=>(x.month||x.date||'').startsWith(k)).reduce((a,x)=>a+(+x.amount||0),0));
@@ -5262,8 +5292,11 @@ function renderProfile(name){
   const wealthData=wealthSeries.map(row=>row.value),available=wealthSeries.filter(row=>row.value!=null);
   renderWealthSeriesTable('profile-history-table',wealthSeries);
   const wcMeta=document.getElementById('profile-wealth-change');
-  wcMeta.textContent=available.length?available.map(row=>row.estimated).filter(Boolean).length+' stime · '+available.filter(row=>!row.estimated).length+' rilevazioni':'Nessuna rilevazione disponibile';
+  const last=available.at(-1),prior=available.at(-2);
+  wcMeta.textContent=last&&prior?(last.value-prior.value>0?'+':'')+eur(last.value-prior.value):'—';
   wcMeta.style.color='';
+  const wcLabel=wcMeta.nextElementSibling;
+  if(wcLabel)wcLabel.textContent=last&&prior?`Da ${monthLabel(prior.month,true)} a ${monthLabel(last.month,true)}`:'Ultima variazione';
   const wc=document.getElementById('profileWealthTrendChart');
   if(wc&&window.Chart){
     charts.profileWealthTrend?.destroy();
@@ -5816,8 +5849,8 @@ function renderPanels(){
 
   document.getElementById('goals-panel-content').innerHTML=`
     <section class="v163-noi-hero"><div class="v163-noi-hero-top"><div><span>Patrimonio comune</span><strong>${eur(common.net)}</strong></div><i data-lucide="users-round"></i></div><div class="v163-noi-breakdown"><div><span>Fondi e obiettivi</span><b>${eur(common.goals)}</b></div><div><span>Conti comuni</span><b>${eur(commonAccountNet)}</b></div></div></section>
-    <section class="v163-month-strip"><div><button type="button" class="bil-text-link" onclick="BILNav.movements(monthKey(),'comuni','','total')">Spese comuni · mese</button><b>${eur(monthSpend)}</b></div><div><span>Accantonato · mese</span><b class="positive">${monthContribution>0?'+':''}${eur(monthContribution)}</b></div></section>
     ${settlementHTML}
+    <section class="v163-month-strip"><div><button type="button" class="bil-text-link" onclick="BILNav.movements(monthKey(),'comuni','','total')">Spese comuni · mese</button><b>${eur(monthSpend)}</b></div><div><span>Accantonato · mese</span><b class="positive">${monthContribution>0?'+':''}${eur(monthContribution)}</b></div></section>
     <div class="v167-noi-sections v198-noi-sections"><button onclick="go('house')"><i data-lucide="house-heart"></i><span><b>Casa</b><small>${eur(houseMonthTotal(m))} questo mese</small></span><strong>${monthLabel(m,true)}</strong><i data-lucide="chevron-right"></i></button><button onclick="go('auto')"><i data-lucide="car-front"></i><span><b>Auto</b><small>${garageVehicles.length?eur((garageVehicles||[]).reduce((a,v)=>a+carEntryTotal(v.id,new Date().getFullYear()),0))+' nel '+new Date().getFullYear():'Nessuna auto configurata'}</small></span><strong>${garageVehicles.length?garageVehicles.length+' '+(garageVehicles.length===1?'auto':'auto'):''}</strong><i data-lucide="chevron-right"></i></button><button onclick="go('objectives')"><i data-lucide="target"></i><span><b>Obiettivi</b><small>${eur(totalSaved)} accantonati</small></span><strong>${active.length} attivi</strong><i data-lucide="chevron-right"></i></button></div>`;
   window.BILPlanning?.renderHousePlan();
   const objectivesHost=document.getElementById('objectives-panel-content');if(objectivesHost)objectivesHost.innerHTML=`<div class="goals-smart-hero v163-goals-detail"><div><div class="eyebrow">Negli obiettivi</div><div class="goals-smart-total">${eur(totalSaved)}</div><small>${active.length} attivi · ${completed.length} raggiunti</small></div><div class="goals-smart-potential"><span>Risparmio ancora allocabile</span><b>${eur(allocation.available)}</b><small>dal tuo margine possibile del mese</small></div></div>${allocRows?`<div class="goal-plan-card"><div class="goal-plan-head"><div><span>Piano suggerito</span><b>Come distribuire il margine</b></div><i data-lucide="sparkles"></i></div>${allocRows}<small>È una proposta: BIL non effettua movimenti automatici.</small></div>`:''}<div class="section-title"><h2>Dettaglio obiettivi</h2><span class="v77-badge">intelligenti</span></div><div class="goals-list">${smart.map(smartGoalCard).join('')||'<div class="empty">Nessun obiettivo. Tocca + per crearne uno.</div>'}</div>`;
@@ -6736,7 +6769,7 @@ function v12AutoHTML(v){
   currentVehicleId=v.id;const y=new Date().getFullYear(),s=v108Stats(v.id,y),cats=['Benzina','Manutenzione','Assicurazione','Bollo','Pedaggi','Parcheggio'],max=Math.max(1,...cats.map(c=>s.sums[c]||0));
   const breakdown=cats.filter(c=>(s.sums[c]||0)>0).map(c=>`<button type="button" class="v108-break" onclick="BILNav.autoCategory('${c}')"><span class="ico"><i data-lucide="${v108Icon(c)}"></i></span><span>${c}</span><span class="v108-bar"><i style="width:${Math.round((s.sums[c]||0)/max*100)}%"></i></span><b>${eur(s.sums[c]||0)}</b></button>`).join('');
   const hist=s.rows.map(x=>`<button class="v108-expense-row" onclick="editCarEntry('${String(x.id).replace(/'/g,"\\'")}')"><span class="ico"><i data-lucide="${x.kind==='deadline'?'calendar-clock':v108Icon(v108Category(x))}"></i></span><span><b>${escapeHTML(x.name||v108Category(x))}</b><small>${dateIT(x.date)}${x.km?' · '+Number(x.km).toLocaleString('it-IT')+' km':''}${x.liters?' · '+x.liters+' L':''}</small></span><strong>${x.amount?eur(x.amount):''}</strong><i data-lucide="chevron-right"></i></button>`).join('');
-  return `<div class="v165-auto-detail v1616-auto"><section class="v1616-car-hero"><button class="v1616-car-edit" type="button" onclick="editCurrentVehicle()" aria-label="Modifica auto"><i data-lucide="ellipsis"></i></button><img class="v108-car-hero-img" src="${v108CarImage()}" alt="${escapeHTML(v.name)}"><div class="v1616-car-title"><span>LA VOSTRA AUTO</span><h2>${escapeHTML(v.name)}</h2><p>${[v.year,v.fuel,v.plate].filter(Boolean).map(escapeHTML).join(' · ')}</p></div><div class="v1616-car-km"><b>${v.km?Number(v.km).toLocaleString('it-IT'):'—'}</b><span>km attuali</span></div></section><div class="v108-actions v1616-car-actions"><button type="button" onclick="openCarEntry('expense','Benzina')"><i data-lucide="fuel"></i><span>Benzina</span></button><button type="button" onclick="openCarEntry('expense','Manutenzione')"><i data-lucide="wrench"></i><span>Manutenzione</span></button><button type="button" onclick="openCarEntry('expense','Assicurazione')"><i data-lucide="shield-check"></i><span>Assicurazione</span></button><button type="button" onclick="openCarEntry('deadline')"><i data-lucide="calendar-clock"></i><span>Scadenze</span></button></div><div class="v108-stat-head v1616-section-head"><div><span class="v1616-eyebrow">${y}</span><h3>Costi e utilizzo</h3></div></div><div class="v108-stat-grid v1616-stat-grid"><div class="v108-stat v1616-stat-main"><span>Spese ${y}</span><b>${eur(s.total)}</b><small>${eur(s.monthly)} / mese</small></div><div class="v108-stat"><span>Costo/km</span><b>${s.costKm==null?'—':eur(s.costKm)}</b><small>${s.distance?Number(s.distance).toLocaleString('it-IT')+' km tracciati':'Dati insufficienti'}</small></div><div class="v108-stat"><span>Consumo medio</span><b>${s.kmL==null?'—':s.kmL.toFixed(1)}</b><small>${s.kmL==null?'Aggiungi litri + km':'km/L'}</small></div></div><div class="v1616-section-head v1616-cost-head"><div><span class="v1616-eyebrow">RIPARTIZIONE</span><h3>Dove spendete</h3></div></div><div class="v108-breakdown v1616-breakdown">${breakdown||'<div class="v105-empty">Le categorie compariranno qui con le prime spese.</div>'}</div><div class="v1616-section-head v1616-history-head"><div><span class="v1616-eyebrow">STORICO</span><h3>Ultime spese</h3></div></div>${hist||'<div class="v105-empty">Ancora nessuna voce per questa auto.</div>'}</div>`;
+  return `<div class="v165-auto-detail v1616-auto"><section class="v1616-car-hero"><button class="v1616-car-edit" type="button" onclick="editCurrentVehicle()" aria-label="Modifica auto"><i data-lucide="ellipsis"></i></button><img class="v108-car-hero-img" src="${v108CarImage()}" alt="${escapeHTML(v.name)}"><div class="v1616-car-title"><span>LA VOSTRA AUTO</span><h2>${escapeHTML(v.name)}</h2><p>${[v.year,v.fuel,v.plate].filter(Boolean).map(escapeHTML).join(' · ')}</p></div><div class="v1616-car-km bil-auto-month"><b>${eur(s.rows.filter(row=>String(row.date).startsWith(monthKey())).reduce((sum,row)=>sum+(Number(row.amount)||0),0))}</b><span>Spese del mese</span></div></section><div class="v108-actions v1616-car-actions"><button type="button" onclick="openCarEntry('expense','Benzina')"><i data-lucide="fuel"></i><span>Benzina</span></button><button type="button" onclick="openCarEntry('expense','Manutenzione')"><i data-lucide="wrench"></i><span>Manutenzione</span></button><button type="button" onclick="openCarEntry('expense','Assicurazione')"><i data-lucide="shield-check"></i><span>Assicurazione</span></button><button type="button" onclick="openCarEntry('deadline')"><i data-lucide="calendar-clock"></i><span>Scadenze</span></button></div><div class="v108-stat-head v1616-section-head"><div><span class="v1616-eyebrow">${y}</span><h3>Costi e utilizzo</h3></div></div><div class="v108-stat-grid v1616-stat-grid"><div class="v108-stat v1616-stat-main"><span>Spese ${y}</span><b>${eur(s.total)}</b><small>${eur(s.monthly)} / mese</small></div><div class="v108-stat"><span>Costo/km</span><b>${s.costKm==null?'—':eur(s.costKm)}</b><small>${s.distance?Number(s.distance).toLocaleString('it-IT')+' km tracciati':'Dati insufficienti'}</small></div><div class="v108-stat"><span>Consumo medio</span><b>${s.kmL==null?'—':s.kmL.toFixed(1)}</b><small>${s.kmL==null?'Aggiungi litri + km':'km/L'}</small></div></div><div class="v1616-section-head v1616-cost-head"><div><span class="v1616-eyebrow">RIPARTIZIONE</span><h3>Dove spendete</h3></div></div><div class="v108-breakdown v1616-breakdown">${breakdown||'<div class="v105-empty">Le categorie compariranno qui con le prime spese.</div>'}</div><div class="v1616-section-head v1616-history-head"><div><span class="v1616-eyebrow">STORICO</span><h3>Ultime spese</h3></div></div>${hist||'<div class="v105-empty">Ancora nessuna voce per questa auto.</div>'}</div>`;
 }
 function renderAutoPage(){const h=document.getElementById('v12-auto-page');if(!h)return;if(!garageSync.ready&&!garageVehicles.length){h.innerHTML='<div class="v105-garage-empty"><h3>Garage da sincronizzare</h3><p>Non è stato possibile caricare le spese. Nessun dato è stato cancellato.</p><button class="primary" onclick="load().then(renderAutoPage)">Riprova</button></div>';return;}const v=(garageVehicles||[])[0];h.innerHTML=v12AutoHTML(v);try{lucide.createIcons()}catch(_){}}
 const _bil12SaveCarEntry=saveCarEntry;saveCarEntry=async function(e){await _bil12SaveCarEntry(e);renderAutoPage()}

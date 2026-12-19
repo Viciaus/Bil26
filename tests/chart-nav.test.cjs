@@ -5,3 +5,9 @@ test('historical charts preserve dates',()=>{assert.equal(chartRoute('wealth',0,
 test('investments open specific holding and PAC period',()=>{assert.deepEqual(chartRoute('allocation',1,0,{keys:['A','B']}),{type:'investment',key:'B'});assert.deepEqual(chartRoute('pac',0,0,{periods:['2026-11'],key:'A'}),{type:'pac',period:'2026-11',key:'A'})});
 test('all wealth components navigate to relevant tab',()=>{assert.equal(componentRoute('Liquidità'),'savings');assert.equal(componentRoute('Conti deposito'),'deposits');assert.equal(componentRoute('Investimenti'),'etf');assert.equal(componentRoute('Debiti rateali'),'debts')});
 test('house category uses year, goal uses partner, projection stays hypothetical',()=>{assert.deepEqual(chartRoute('house-category',0,0,{year:'2026',labels:['Luce']}),{type:'house-category',year:'2026',category:'Luce'});assert.deepEqual(chartRoute('goal',0,1,{periods:['2026-10'],series:['Marina','Vincenzo']}),{type:'goal',period:'2026-10',partner:'Vincenzo'});assert.deepEqual(chartRoute('scenario',4,2,{}),{type:'scenario',index:4,dataset:2})});
+
+test('monthly house category charts keep the exact month and category',()=>{
+ assert.deepEqual(chartRoute('house-month-category',1,0,{
+  periods:['2026-12','2026-12'],labels:['Acqua','Luce']
+ }),{type:'house-month-category',period:'2026-12',category:'Luce'});
+});

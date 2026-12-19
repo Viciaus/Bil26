@@ -529,3 +529,166 @@ html #view-profile #profile-overview .profile-wealth-hero {
 .bil-flow-ribbons {display:block;width:min(100%,360px);height:auto;margin:8px auto}
 #bil-payday[aria-label] .air-forecast-sub {line-height:1.35}
 .bil-bridge-row:focus-visible,.bil-flow button:focus-visible {outline:2px solid var(--overview-accent);outline-offset:3px}
+
+/* A clear starting point for each tab and optional depth below. */
+html[data-bil-layout="overview"] #view-home.active {display:block!important}
+html[data-bil-layout="overview"] #view-home .bil-summary:not([hidden]) {display:block!important}
+html[data-bil-layout="overview"] #view-home .bil-summary[hidden] {display:none!important}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero {
+  border-inline-end:0!important;
+  border-block-start:1px solid var(--line)!important;
+  padding:15px 0!important;
+}
+html[data-bil-layout="overview"] #view-home .v12-wealth-hero #v12-net-worth {font-size:clamp(28px,6.8vw,40px)!important}
+#view-home #bil-payday:not([hidden]) {
+  margin:2px 0 16px;
+  padding:10px 0 14px;
+  border:0;
+  border-bottom:1px solid var(--line);
+}
+#view-home #bil-payday .air-forecast summary {
+  grid-template-columns:minmax(0,1fr) 16px;
+  gap:4px 10px;
+}
+#view-home #bil-payday .air-forecast summary > span {grid-column:1;grid-row:1}
+#view-home #bil-payday .air-forecast summary::after {grid-column:2;grid-row:1/3}
+#view-home #bil-payday .air-forecast-title {font-size:1rem}
+#view-home #bil-payday .air-forecast-number {
+  grid-column:1;
+  grid-row:2;
+  font-size:clamp(34px,9vw,54px)!important;
+  line-height:1.04;
+  font-weight:690;
+  letter-spacing:-.055em;
+}
+#view-home .bil-summary > .bil-surface:first-child {border-top:0!important;padding-top:0!important}
+#view-home .bil-month-grid {margin:8px 0 12px!important}
+#bil-spending-plot {margin:0 0 8px;padding:12px 0;border-top:1px solid var(--line)}
+.bil-spending-head,.bil-spending-footer {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bil-spending-head h3 {font-size:.98rem;margin:0;font-weight:690}
+.bil-spending-head > span {font-weight:680;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bil-spending-frame {height:clamp(156px,40vw,216px);margin:7px 0}
+.bil-spending-footer {justify-content:flex-start;font-size:.75rem;color:var(--muted)}
+.bil-spending-footer > span {display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.bil-spending-footer i {width:13px;border-top:2px solid var(--air-chart)}
+.bil-spending-footer .budget i {border-top:2px dashed var(--muted)}
+.bil-spending-footer label {margin-inline-start:auto}
+.bil-spending-footer select,.bil-profile-wealth-point select {
+  max-width:100%;
+  min-height:44px;
+  border:1px solid var(--line);
+  padding:5px 7px;
+  border-radius:8px;
+  color:var(--text);
+  background:var(--surface);
+  font:inherit;
+  font-size:1rem;
+}
+.bil-home-report summary,.bil-optional-wealth summary {
+  min-height:44px;
+  cursor:pointer;
+  font-size:.875rem;
+  font-weight:675;
+  padding:9px 0;
+  color:var(--overview-accent);
+}
+#view-home .bil-home-report #bd-home {border:0!important;padding-top:4px!important}
+@media(min-width:900px){
+  html[data-bil-layout="overview"] #view-home .v12-wealth-hero .bh-wealth-plot {height:170px!important}
+}
+
+/* Register: grouped dates, aligned figures and an explicit review queue. */
+.bil-movement-review {
+  display:grid;
+  grid-template-columns:18px minmax(0,1fr) auto 15px;
+  align-items:center;
+  gap:10px;
+  margin:7px 0;
+  padding:8px 11px;
+  width:100%;
+  min-height:46px;
+  text-align:left;
+  color:var(--overview-accent);
+  background:var(--overview-tint);
+  border:0;
+  border-radius:11px;
+  font:inherit;
+  font-size:.875rem;
+  font-weight:670;
+}
+.bil-movement-review svg {height:16px;width:16px}
+.bil-movement-review strong {font-variant-numeric:tabular-nums}
+.bil-register-month {margin:17px 0 25px}
+#view-movements .bil-register-month > h2 {border-bottom:1px solid var(--line);padding-bottom:8px}
+.bil-register-day > h3 {font-size:.76rem;line-height:1.3;color:var(--muted);font-weight:650;margin:10px 0 2px}
+#view-movements .bil-register-day .v128-movement-list {border:0;border-radius:0;background:transparent}
+#view-movements .bil-register-day .v165-movement-row {min-height:60px;padding-inline:0}
+#view-movements .bil-register-day .row-amount {font-size:1rem;letter-spacing:-.015em}
+#view-movements .bil-register-day .v165-movement-row .row-sub {display:flex;gap:5px;min-width:0}
+#view-movements .bil-register-day .v165-row-meta span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-inline-start:0}
+#view-movements .v165-row-meta .movement-origin-badge {
+  flex:none;
+  font-size:.68rem;
+  line-height:1.35;
+  padding:1px 5px;
+  border-radius:5px;
+  color:var(--overview-accent);
+  background:var(--overview-tint);
+}
+
+/* Noi: shared balances have one headline plus quiet supporting figures. */
+html #view-goals #goals-panel-content .v163-noi-hero {
+  padding:14px 0 10px!important;
+  background:transparent!important;
+  border-radius:0!important;
+}
+#view-goals #goals-panel-content .v163-settlement {min-height:54px}
+#view-goals #goals-panel-content .v163-settlement.settled {
+  margin:5px 0 9px!important;
+  border-block:1px solid var(--line)!important;
+  border-radius:0!important;
+  background:transparent!important;
+}
+#view-house .house-donut-wrap {margin:13px auto 6px}
+.bil-house-key {
+  display:grid;
+  grid-template-columns:10px minmax(0,1fr) auto minmax(34px,auto);
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  width:100%;
+  padding:6px 0;
+  border:0;
+  border-block-end:1px solid var(--line);
+  color:var(--text);
+  background:transparent;
+  font:inherit;
+  font-size:.875rem;
+  text-align:left;
+}
+.bil-house-key i {width:8px;height:8px;border-radius:50%;background:var(--swatch)}
+.bil-house-key span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bil-house-key :is(strong,small) {white-space:nowrap;text-align:end;font-variant-numeric:tabular-nums}
+.bil-house-key small {color:var(--muted);font-size:.75rem}
+#house-year-legend {padding:5px 12px 11px}
+#view-auto .v1616-car-hero .bil-auto-month b {font-size:clamp(16px,4.4vw,25px)!important;white-space:nowrap}
+#view-auto .v1616-car-hero .bil-auto-month span {font-size:.73rem!important;white-space:nowrap}
+#view-objectives .goal-smart-card {min-width:0}
+#view-objectives .goal-smart-money span {font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Profilo: the selected month is read below its chart. */
+.bil-profile-wealth-focus {margin:7px 0 10px}
+.bil-profile-wealth-point {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:3px 9px;
+  padding:9px 0;
+  border-block:1px solid var(--line);
+}
+.bil-profile-wealth-point select {grid-row:1/3}
+.bil-profile-wealth-point strong {text-align:right;font-size:1rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bil-profile-wealth-point small {text-align:right;color:var(--muted)}
+.bil-profile-wealth-delta summary {min-height:44px;padding-block:10px;cursor:pointer;font-size:.875rem;font-weight:650;color:var(--overview-accent)}
+#profile-overview .profile-wealth-meta span {white-space:nowrap}
+#view-profile .profile-wealth-chart {height:clamp(145px,36vw,210px)}
