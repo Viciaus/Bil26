@@ -1,4 +1,4 @@
-const APP_VERSION='21.8.22';
+const APP_VERSION='21.8.23';
 
 const SUPABASE_URL='https://gjfcufetsqipvtjiwjww.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VAIR27DYEcnqD1EX92S10w_0l8gBb5M';
@@ -622,10 +622,18 @@ function captureSnapshots(){
 }
 function setAnalysisSegment(seg,btn){document.querySelectorAll('[id^="analysis-"].segment-pane').forEach(x=>x.classList.remove('active'));document.getElementById('analysis-'+seg)?.classList.add('active');btn?.parentElement?.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===btn));setTimeout(()=>Object.values(charts).forEach(c=>c?.resize?.()),20)}
 function setProfileSegment(seg,btn){
-  ['overview','movements','wealth'].forEach(k=>document.getElementById('profile-'+k)?.classList.toggle('active',k===seg));
-  document.querySelectorAll('.profile-segments button').forEach(b=>b.classList.toggle('active',b===btn));
-  const title=document.getElementById('profile-nav-title'), sub=document.getElementById('profile-nav-subtitle');
-  if(seg!=='settings'){if(title)title.textContent='Profilo';if(sub)sub.textContent='Movimenti, patrimonio e debiti personali.';}
+  ['overview','movements','wealth'].forEach(key=>{
+    const pane=document.getElementById('profile-'+key);
+    if(!pane)return;
+    const active=key===seg;
+    pane.hidden=!active;
+    pane.classList.toggle('active',active);
+  });
+  document.querySelectorAll('.profile-segments button').forEach(button=>{
+    const active=button===btn;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     Object.values(charts).forEach(c=>c?.resize?.());
     try{lucide.createIcons()}catch(e){}
@@ -2040,12 +2048,16 @@ function activeViewName(){return document.querySelector('.view.active')?.id?.rep
 function isProfileViewActive(){return activeViewName()==='profile'}
 function baseDockView(view){
   if(['goals','house','auto','objectives'].includes(view))return 'goals';
+  if(view==='analytics')return 'profile';
   return ['home','movements','profile'].includes(view)?view:'home';
 }
 function syncDockToBaseView(){
   setDockActive(baseDockView(activeViewName()));
 }
-function openSelfProfile(){go('profile')}
+function openSelfProfile(){
+  go('profile');
+  if(isProfileViewActive())setProfileSegment('overview',document.querySelector('.profile-segments button'));
+}
 function openGoalsFromDock(){go('goals')}
 function openNoiFromHome(){
   // Dedicated entry point: render the shared dashboard before navigation so the Home card never opens stale/empty content.
@@ -2054,7 +2066,7 @@ function openNoiFromHome(){
 }
 function noiNavHTML(active){
   const items=[['goals','layout-dashboard','Quadro'],['house','house-heart','Casa'],['auto','car-front','Auto'],['objectives','target','Obiettivi']];
-  return items.map(([key,icon,label])=>`<button type="button" class="${active===key?'active':''}" onclick="go('${key}')"><i data-lucide="${icon}"></i><span>${label}</span></button>`).join('');
+  return items.map(([key,icon,label])=>`<button type="button" class="${active===key?'active':''}"${active===key?' aria-current="page"':''} onclick="go('${key}')"><i data-lucide="${icon}" aria-hidden="true"></i><span>${label}</span></button>`).join('');
 }
 function renderNoiNavigation(active){document.querySelectorAll('[data-noi-nav]').forEach(x=>x.innerHTML=noiNavHTML(active));try{lucide.createIcons()}catch(_){}}
 function go(view,btn){
@@ -2063,8 +2075,11 @@ function go(view,btn){
   document.body.style.overflow='';
   const target=document.getElementById('view-'+view);
   if(!target){console.warn('Vista non disponibile:',view);toast('Sezione non disponibile');return;}
-  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-  target.classList.add('active');
+  document.querySelectorAll('main > .view').forEach(section=>{
+    const active=section===target;
+    section.hidden=!active;
+    section.classList.toggle('active',active);
+  });
   setDockActive(baseDockView(view));
   window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
   if(view==='home')renderHome();
@@ -3327,10 +3342,17 @@ function renderSpark(){
   charts.spark?.destroy();
   charts.spark=new Chart(c,{type:'line',data:{bilDrill:{kind:'common',periods:snaps.map(x=>x.month)},labels:snaps.map(x=>monthLabel(x.month,true)),datasets:[{data:snaps.map(x=>+x.value||0),borderColor:'#0a84ff',backgroundColor:'rgba(10,132,255,.10)',fill:true,tension:.3,borderWidth:2.4,pointRadius:snaps.length<3?2:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>eur(c.parsed.y)}}},scales:{x:{display:false},y:{display:false}}}})
 }
-function setMovementFilter(el){movementFilter=el.dataset.filter;document.querySelectorAll('#movement-chips .chip').forEach(x=>x.classList.remove('active'));el.classList.add('active');renderMovements()}
+function updateMovementChips(){
+  document.querySelectorAll('#movement-chips .chip').forEach(chip=>{
+    const active=chip.dataset.filter===movementFilter;
+    chip.classList.toggle('active',active);
+    chip.setAttribute('aria-pressed',String(active));
+  });
+}
+function setMovementFilter(el){movementFilter=el.dataset.filter;updateMovementChips();renderMovements()}
 function resetMovementFilters(){
   movementFilter='all';window.BILDrillDate='';window.BILDrillCategory='';window.BILDrillMonth='';
-  document.querySelectorAll('#movement-chips .chip').forEach(x=>x.classList.toggle('active',x.dataset.filter==='all'));
+  updateMovementChips();
   for(const id of ['movement-search','bil-movement-month','bil-movement-origin','bil-movement-min']){
     const input=document.getElementById(id);if(input)input.value='';
   }
@@ -3442,12 +3464,22 @@ function renderMovements(){
   const all=movementsForView(allMovements(),currentLoggedPartner(),mode);
   const criteria=readBilMovementCriteria(all),arr=all.filter(row=>bilMovementMatches(row,criteria));
   const optionsLabel=document.getElementById('bil-movement-mode-label');
-  if(optionsLabel)optionsLabel.textContent=`${mode==='personal'?'Quota personale':'Importo intero'} · ${criteria.basis==='competence'?'Per competenza':'Per data effettiva'} · Filtri`;
+  if(optionsLabel)optionsLabel.textContent=`${mode==='personal'?'Quota personale':'Importo intero'} · ${criteria.basis==='competence'?'Competenza':'Data effettiva'}`;
   const mk=criteria.month||monthKey(),month=all.filter(row=>movementPeriod(row,criteria.basis)===mk);
   const out=month.reduce((sum,row)=>sum-Math.min(0,row.amount),0);
   const inc=month.filter(row=>row.type==='entrate').reduce((sum,row)=>sum+row.amount,0);
   const customFilter=Boolean(criteria.month||criteria.origin||criteria.minimum||criteria.query||criteria.day||criteria.category);
-  const summary=document.getElementById('movement-summary');if(summary){const balance=inc-out;summary.innerHTML=`<div class="v1623-summary-cell"><span>Entrate</span><b class="positive">${eur(inc)}</b></div><div class="v1623-summary-cell"><span>Uscite</span><b>${eur(out)}</b></div><div class="v1623-summary-balance"><span>${mode==='personal'?'Saldo':'Saldo visibile'} · ${monthLabel(mk,true)}</span><b class="${balance>=0?'positive':''}">${balance>=0?'+':''}${eur(balance)}</b><small>${month.length} movimenti</small></div>`;}
+  const summary=document.getElementById('movement-summary');
+  if(summary){
+    const balance=inc-out;
+    summary.innerHTML=`
+      <div class="bil-movement-period"><strong>${monthLabel(mk)}</strong><small>${month.length} movimenti</small></div>
+      <dl class="bil-movement-numbers">
+        <div><dt>Entrate</dt><dd class="positive">${eur(inc)}</dd></div>
+        <div><dt>Uscite</dt><dd>${eur(out)}</dd></div>
+        <div><dt>${mode==='personal'?'Saldo':'Saldo visibile'}</dt><dd class="${balance>=0?'positive':''}">${balance>=0?'+':''}${eur(balance)}</dd></div>
+      </dl>`;
+  }
   const filterTotal=document.getElementById('movement-filter-total');
   if(filterTotal){
     const meta={uscite:['Uscite','Speso'],casa:['Casa','Speso'],auto:['Auto','Speso'],comuni:['Noi','Speso'],personali:['Personali','Speso'],entrate:['Entrate','Entrate'],versamenti:['Versamenti','Versato']}[movementFilter];
@@ -3471,7 +3503,6 @@ function renderMovements(){
   }
   const pendingHTML=(movementFilter==='all'&&!customFilter)?pendingBankMovementHTML():'';
   document.getElementById('movements-list').innerHTML=pendingHTML+html;
-  const quick=document.getElementById('v199-movement-quick');if(quick){quick.innerHTML=`<button type="button" onclick="openAdd('spesa')"><i data-lucide="minus-circle"></i><span>Spesa</span></button><button type="button" onclick="openAdd('entrata')"><i data-lucide="plus-circle"></i><span>Entrata</span></button><button type="button" onclick="openAdd('utenza')"><i data-lucide="house-plug"></i><span>Casa</span></button><button type="button" onclick="openAdd('versamento')"><i data-lucide="piggy-bank"></i><span>Versamento</span></button>`;}
   lucide.createIcons();
 }
 function deleteMovement(src,id,pi=-1){

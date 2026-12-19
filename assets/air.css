@@ -153,3 +153,268 @@ html[data-bil-layout="overview"] #view-home #bd-home{border:0!important;border-t
 .bil-drill-focus h3{margin:0 0 7px}.bil-drill-value{font-size:30px;letter-spacing:-.04em}
 .bil-drill-focus dl{display:grid;grid-template-columns:1fr auto;gap:7px 14px;font-size:14px}.bil-drill-focus dd{margin:0;font-weight:650}
 #bil-pac-drill,.bil-pac-drill,.bil-goal-drill,.bil-auto-drill,#bil-liquid-accounts,#profile-debt-list,#profile-deposit-list{scroll-margin-top:85px}
+
+/* Page navigation and section-specific layouts. */
+main > .view[hidden], #view-profile > .segment-pane[hidden] {display:none!important}
+:where(#view-movements,#view-goals,#view-house,#view-auto,#view-objectives,#view-profile) :is(button,input,select) {
+  font-family:inherit;
+}
+:where(#view-movements,#view-goals,#view-house,#view-auto,#view-objectives,#view-profile) :focus-visible {
+  outline:2px solid var(--overview-accent);
+  outline-offset:2px;
+}
+#view-movements .page-header h1,
+:is(#view-goals,#view-house,#view-auto,#view-objectives,#view-profile) :is(.page-header,.v12-page-head) h1 {
+  font-size:clamp(30px,6.5vw,41px)!important;
+  line-height:1.12!important;
+  letter-spacing:-.04em!important;
+  font-weight:710!important;
+}
+:is(#view-movements,#view-goals,#view-house,#view-auto,#view-objectives,#view-profile) :is(.page-header,.v12-page-head) p {
+  font-size:14px!important;
+  line-height:1.4!important;
+  color:var(--muted)!important;
+}
+
+/* Shared spaces and personal tabs use the same dimensions, with distinct accents. */
+:is(#view-goals,#view-house,#view-auto,#view-objectives) {--section-accent:var(--green)}
+#view-profile {--section-accent:var(--overview-accent)}
+:is(#view-goals,#view-house,#view-auto,#view-objectives) .v164-noi-switcher,
+#view-profile :is(.profile-segments,.bil-wealth-nav) {
+  display:grid!important;
+  grid-template-columns:repeat(4,minmax(min-content,1fr));
+  align-items:stretch;
+  gap:3px!important;
+  margin:4px 0 18px!important;
+  padding:4px!important;
+  border:0!important;
+  border-radius:14px!important;
+  background:var(--surface2)!important;
+  box-shadow:none!important;
+  overflow-x:auto!important;
+  scrollbar-width:thin;
+}
+#view-profile .profile-segments {grid-template-columns:repeat(3,minmax(min-content,1fr))}
+:is(#view-goals,#view-house,#view-auto,#view-objectives) .v164-noi-switcher button,
+#view-profile :is(.profile-segments,.bil-wealth-nav) button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:44px!important;
+  min-width:0!important;
+  padding:0 6px!important;
+  border:0!important;
+  border-radius:10px!important;
+  background:transparent!important;
+  color:var(--muted)!important;
+  font-size:clamp(.75rem,2.95vw,.875rem)!important;
+  font-weight:630!important;
+  line-height:1.2;
+  letter-spacing:0;
+  white-space:nowrap;
+}
+html :is(#view-goals,#view-house,#view-auto,#view-objectives) .v164-noi-switcher button[aria-current="page"],
+html #view-profile :is(.profile-segments,.bil-wealth-nav) button[aria-pressed="true"] {
+  color:var(--section-accent)!important;
+  background:var(--surface)!important;
+  box-shadow:0 1px 3px #14212b20!important;
+  font-weight:730!important;
+}
+:is(#view-goals,#view-house,#view-auto,#view-objectives) .v164-noi-switcher svg {flex:none}
+@media (max-width:440px) {
+  :is(#view-goals,#view-house,#view-auto,#view-objectives) .v164-noi-switcher :is(i,svg) {display:none}
+}
+
+/* Movimenti: one totals strip, a filter toolbar, then the register. */
+#view-movements .v164-movement-summary {
+  display:block;
+  margin:4px 0 16px;
+  padding:12px 0 14px;
+  border-block:1px solid var(--line);
+}
+html #view-movements .v164-movement-summary > .bil-movement-period {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:2px 12px;
+  padding:0;
+  margin:0 0 10px;
+  background:transparent;
+}
+.bil-movement-period strong {font-size:14px;text-transform:capitalize}
+.bil-movement-period small {font-size:12px;color:var(--muted);white-space:nowrap}
+.bil-movement-numbers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.bil-movement-numbers > div {min-width:0;padding:0 8px}
+.bil-movement-numbers > div:first-child {padding-inline-start:0}
+.bil-movement-numbers > div + div {border-inline-start:1px solid var(--line)}
+.bil-movement-numbers dt {font-size:12px;color:var(--muted);white-space:nowrap}
+.bil-movement-numbers dd {
+  margin:4px 0 0;
+  font-size:clamp(13px,3.8vw,22px);
+  font-weight:720;
+  line-height:1.15;
+  letter-spacing:-.035em;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+#view-movements .v164-movement-search {min-height:44px}
+#view-movements .v164-movement-search input {min-width:0;font-size:16px}
+#view-movements .bil-movement-options {padding:0 10px 0 12px;border-radius:12px}
+#view-movements .bil-movement-options summary {min-height:44px;padding:10px 0;font-size:13px}
+#view-movements .bil-movement-options summary b {margin-inline-end:7px}
+#bil-movement-mode-label {font-size:12px;font-weight:550;color:var(--muted);white-space:nowrap}
+#view-movements .bil-movement-fields {
+  grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));
+  gap:10px;
+  margin:4px 0 8px;
+}
+#view-movements .bil-movement-fields label {grid-column:auto;min-width:0;font-size:13px}
+#view-movements .bil-movement-fields :is(select,input) {font-size:16px;min-height:44px}
+#view-movements .bil-movement-options > button {min-height:44px}
+#view-movements .v164-movement-chips {
+  display:flex;
+  flex-wrap:nowrap;
+  gap:5px;
+  margin:0 0 12px;
+  padding:2px 3px 4px;
+  overflow-x:auto;
+  scrollbar-width:thin;
+}
+#view-movements .v164-movement-chips .chip {
+  flex:0 0 auto;
+  min-height:44px;
+  font-size:13px;
+  padding:0 12px;
+  white-space:nowrap;
+}
+#view-movements .v164-movement-chips .chip[aria-pressed="true"] {
+  background:var(--overview-tint);
+  color:var(--overview-accent);
+}
+:is(#view-movements,#view-profile) .v165-movement-row .row-main {min-width:0}
+html :is(#view-movements,#view-profile) .v165-movement-row .row-title {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:15px;
+  line-height:1.25;
+  letter-spacing:0;
+  font-weight:650;
+}
+:is(#view-movements,#view-profile) .v165-movement-row .row-amount {
+  flex:none;
+  font-size:14px;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+:is(#view-movements,#view-profile) .v165-movement-row .v165-row-meta {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:12px;
+}
+.v165-row-meta > span + span {margin-inline-start:.38em}
+:is(#view-movements,#view-profile) .v165-row-meta :is(.movement-origin-badge,.v165-movement-context) {
+  font-size:inherit;
+  white-space:nowrap;
+}
+#view-movements .v164-month-title {font-size:14px;text-transform:capitalize}
+#view-movements .v164-month-title span {font-size:12px}
+#view-movements .v1626-filter-total :is(span,small) {font-size:12px}
+#view-movements .v1626-filter-total strong {white-space:nowrap}
+
+/* Noi: one shared balance, followed by practical links to each space. */
+html #view-goals #goals-panel-content .v163-noi-hero {
+  margin-top:0!important;
+  padding:clamp(14px,4vw,25px)!important;
+  border:0!important;
+  border-radius:18px!important;
+  background:color-mix(in srgb,var(--green) 8%,var(--surface))!important;
+  color:var(--text)!important;
+}
+#view-goals .v163-noi-hero-top > i,
+#view-goals .v163-noi-hero-top > svg {color:var(--green)}
+#view-goals .v163-noi-hero-top span {font-size:14px!important;letter-spacing:0;text-transform:none}
+#view-goals .v163-noi-hero-top strong {
+  font-size:clamp(32px,8vw,49px)!important;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+#view-goals .v163-noi-breakdown {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#view-goals :is(.v163-noi-breakdown,.v163-month-strip) span {
+  font-size:12px!important;
+  line-height:1.25;
+  letter-spacing:0;
+  white-space:nowrap;
+}
+#view-goals :is(.v163-noi-breakdown,.v163-month-strip) b {
+  font-size:clamp(15px,4vw,21px)!important;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+#view-goals .v167-noi-sections button > span {min-width:0}
+#view-goals .v167-noi-sections button :is(b,small,strong) {white-space:nowrap}
+#view-goals .v167-noi-sections button b {font-size:15px!important}
+#view-goals .v167-noi-sections button small {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-size:12px!important;
+}
+@media (max-width:390px) {
+  #view-goals .v167-noi-sections button > strong {display:none}
+}
+
+/* Profilo: private identity first, with the personal chart as the overview. */
+#view-profile .profile-page-header {display:flex;justify-content:space-between;align-items:center!important}
+.bil-profile-lock {
+  display:grid;
+  place-items:center;
+  flex:none;
+  width:44px;
+  height:44px;
+  border-radius:14px;
+  background:var(--overview-tint);
+  color:var(--overview-accent);
+}
+.bil-profile-lock svg {width:20px;height:20px}
+html #view-profile #profile-overview .profile-wealth-hero {
+  background:var(--surface)!important;
+  color:var(--text)!important;
+  border:1px solid var(--line)!important;
+  border-radius:18px!important;
+  padding:clamp(13px,3.8vw,24px)!important;
+  box-shadow:none!important;
+}
+#view-profile .profile-wealth-hero .eyebrow {color:var(--muted)!important;font-size:13px!important}
+#view-profile #profile-assets-total {
+  color:var(--text)!important;
+  margin:5px 0 8px!important;
+  font-size:clamp(30px,8.5vw,50px)!important;
+  white-space:nowrap;
+}
+#view-profile .profile-wealth-meta {color:var(--muted)!important;min-width:0}
+#view-profile .profile-wealth-meta b {white-space:nowrap}
+#view-profile .profile-month-label,#view-profile .profile-saving-card>span {font-size:13px!important}
+#view-profile .profile-month-value,#view-profile .profile-saving-card strong {
+  font-size:clamp(16px,4.6vw,24px)!important;
+  white-space:nowrap;
+}
+#view-profile #profile-overview :is(.profile-month-sub,.profile-saving-card small,.profile-saving-breakdown) {
+  font-size:12px!important;
+  line-height:1.45!important;
+  overflow-wrap:normal;
+}
+#view-profile .v12-analysis-entry :is(b,small) {line-height:1.35}
+#view-profile :is(.profile-overview-actions,.profile-actions) button,
+#view-profile .bank-sync-actions button {min-height:44px;font-size:13px;white-space:nowrap}
+@media (max-width:390px) {
+  #view-profile .profile-wealth-top {flex-wrap:wrap;row-gap:2px}
+  #view-profile .profile-wealth-meta {text-align:start}
+  #view-profile .bank-sync-card {grid-template-columns:auto minmax(0,1fr)!important;align-items:start!important}
+  #view-profile .bank-sync-actions {grid-column:2;display:flex;flex-wrap:wrap}
+}

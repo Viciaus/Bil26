@@ -77,13 +77,15 @@ function movements(period='',filter='all',category='',mode='personal'){
  if(view)view.value=mode;
  if(basis)basis.value='competence';
  resetMovementFilters();
- const month=$('bil-movement-month'),search=$('movement-search');
- if(month&&period){month.value=period.slice(0,7);$('bil-movement-options').open=true;}
+ const search=$('movement-search');
  if(search&&category)search.value=category;
  const chip=document.querySelector('#movement-chips [data-filter="'+filter+'"]');
  if(period)window.BILDrillMonth=period.slice(0,7);if(period.length===10)window.BILDrillDate=period;
  if(category)window.BILDrillCategory=category;
- if(chip)setMovementFilter(chip);else renderMovements();
+ if(chip){
+  setMovementFilter(chip);
+  requestAnimationFrame(()=>chip.scrollIntoView({block:'nearest',inline:'nearest'}));
+ }else renderMovements();
  scroll($('movement-chips'));
 }
 function historical(period){

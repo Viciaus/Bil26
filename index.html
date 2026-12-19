@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.22" name="app-version"/>
+<meta content="21.8.23" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,18 +17,18 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.22" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.23" rel="manifest"/>
 <title>Bilancio</title>
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/app.css?v=21.8.22" rel="stylesheet"/>
-<link href="assets/panoramica.css?v=21.8.22" rel="stylesheet"/>
-<link href="assets/traguardi.css?v=21.8.22" rel="stylesheet"/>
-<link href="assets/dashboard.css?v=21.8.22" rel="stylesheet"/>
-<link href="assets/home.css?v=21.8.22" rel="stylesheet"/>
-<link href="assets/modern.css?v=21.8.22" rel="stylesheet"/>
-<link href="assets/air.css?v=21.8.22" rel="stylesheet"/>
+<link href="assets/app.css?v=21.8.23" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.23" rel="stylesheet"/>
+<link href="assets/traguardi.css?v=21.8.23" rel="stylesheet"/>
+<link href="assets/dashboard.css?v=21.8.23" rel="stylesheet"/>
+<link href="assets/home.css?v=21.8.23" rel="stylesheet"/>
+<link href="assets/modern.css?v=21.8.23" rel="stylesheet"/>
+<link href="assets/air.css?v=21.8.23" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -251,13 +251,12 @@
   </div>
 </div>
 </section>
-<section class="view" id="view-movements">
-<div class="page-header v164-movements-header"><div><div class="eyebrow">ATTIVITÀ</div><h1>Movimenti</h1><p>Tutto ciò che entra, esce o viene accantonato.</p></div><button class="round" aria-label="Nuovo movimento" onclick="openAdd('spesa')"><i data-lucide="plus"></i></button></div>
+<section class="view" id="view-movements" aria-labelledby="movement-page-title" hidden>
+<div class="page-header v164-movements-header"><div><div class="eyebrow">ATTIVITÀ</div><h1 id="movement-page-title">Movimenti</h1><p>Entrate, spese e versamenti.</p></div><button class="round" aria-label="Nuovo movimento" onclick="openBilQuickActions()"><i data-lucide="plus"></i></button></div>
 <div class="v164-movement-summary" id="movement-summary"></div>
-<div class="v199-movement-quick" id="v199-movement-quick" aria-label="Aggiungi rapidamente"></div>
-<div class="search v164-movement-search"><i data-lucide="search"></i><input aria-label="Cerca" id="movement-search" oninput="window.BILDrillCategory='';renderMovements()" placeholder="Cerca movimento, categoria o persona"/></div>
+<div class="search v164-movement-search"><i data-lucide="search"></i><input aria-label="Cerca" id="movement-search" oninput="window.BILDrillCategory='';renderMovements()" placeholder="Cerca nei movimenti"/></div>
 <details class="bil-movement-options" id="bil-movement-options">
-  <summary id="bil-movement-mode-label">Quota personale · Per competenza</summary>
+  <summary><b>Filtri</b><span id="bil-movement-mode-label">Quota personale · Competenza</span></summary>
   <div class="bil-movement-fields">
     <label>Importi<select id="bil-movement-mode" onchange="renderMovements()"><option value="personal">Quota personale</option><option value="total">Importo intero</option></select></label>
     <label>Periodo<select id="bil-movement-basis" onchange="window.BILDrillDate='';window.BILDrillMonth='';renderMovements()"><option value="competence">Per competenza</option><option value="cash">Per data effettiva</option></select></label>
@@ -267,15 +266,15 @@
   </div>
   <button type="button" class="bil-text-link" onclick="resetMovementFilters()">Azzera filtri</button>
 </details>
-<div class="chips v164-movement-chips" id="movement-chips">
-<button class="chip active" data-filter="all" onclick="setMovementFilter(this)">Tutti</button>
-<button class="chip" data-filter="casa" onclick="setMovementFilter(this)">Casa</button>
-<button class="chip" data-filter="auto" onclick="setMovementFilter(this)">Auto</button>
-<button class="chip" data-filter="comuni" onclick="setMovementFilter(this)">Noi</button>
-<button class="chip" data-filter="personali" onclick="setMovementFilter(this)">Personali</button>
-<button class="chip" data-filter="uscite" onclick="setMovementFilter(this)">Uscite</button>
-<button class="chip" data-filter="entrate" onclick="setMovementFilter(this)">Entrate</button>
-<button class="chip" data-filter="versamenti" onclick="setMovementFilter(this)">Versamenti</button>
+<div class="chips v164-movement-chips" id="movement-chips" role="group" aria-label="Tipo di movimento">
+<button class="chip active" data-filter="all" onclick="setMovementFilter(this)" aria-pressed="true">Tutti</button>
+<button class="chip" data-filter="uscite" onclick="setMovementFilter(this)" aria-pressed="false">Uscite</button>
+<button class="chip" data-filter="entrate" onclick="setMovementFilter(this)" aria-pressed="false">Entrate</button>
+<button class="chip" data-filter="versamenti" onclick="setMovementFilter(this)" aria-pressed="false">Versamenti</button>
+<button class="chip" data-filter="casa" onclick="setMovementFilter(this)" aria-pressed="false">Casa</button>
+<button class="chip" data-filter="auto" onclick="setMovementFilter(this)" aria-pressed="false">Auto</button>
+<button class="chip" data-filter="comuni" onclick="setMovementFilter(this)" aria-pressed="false">Noi</button>
+<button class="chip" data-filter="personali" onclick="setMovementFilter(this)" aria-pressed="false">Personali</button>
 </div>
 <div class="v1626-filter-total" id="movement-filter-total" hidden></div>
 <div class="v178-movement-insight" id="v178-movement-insight" hidden></div>
@@ -289,9 +288,9 @@
 </details>
 <div id="movements-list"></div>
 </section>
-<section class="view" id="view-house">
-<div class="page-header v164-noi-page-head"><div><div class="eyebrow">NOI · CASA</div><h1>Casa</h1><p>Utenze, costi e andamento della casa condivisa.</p></div><button class="round" aria-label="Aggiungi spesa casa" onclick="openAdd('utenza')"><i data-lucide="plus"></i></button></div>
-<div class="v164-noi-switcher" data-noi-nav></div>
+<section class="view" id="view-house" hidden>
+<div class="page-header v164-noi-page-head"><div><div class="eyebrow">NOI · CASA</div><h1>Casa</h1><p>Utenze e spese di casa.</p></div><button class="round" aria-label="Aggiungi spesa casa" onclick="openAdd('utenza')"><i data-lucide="plus"></i></button></div>
+<div class="v164-noi-switcher" aria-label="Sezioni di Noi" data-noi-nav></div>
 <div class="house-spend-overview">
 <div class="house-spend-main">
 <span>Spese casa</span>
@@ -351,12 +350,12 @@
 <span hidden="" id="house-real-average-sub"></span>
 <div hidden="" id="house-category-compare"></div>
 </section>
-<section class="view" id="view-goals"><div class="page-header v163-noi-header"><div><div class="eyebrow">SPAZIO CONDIVISO</div><h1>Noi</h1><p>Patrimonio, casa, auto e obiettivi della coppia.</p></div><button aria-label="Nuovo obiettivo" class="round" onclick="openGoalCreator()" type="button"><i data-lucide="plus"></i></button></div><div class="v164-noi-switcher" data-noi-nav></div><div class="top-level-content" id="goals-panel-content"></div></section><section class="view" id="view-objectives"><div class="page-header v163-noi-header"><div><div class="eyebrow">NOI · OBIETTIVI</div><h1>Obiettivi</h1><p>Traguardi, fondi e piani condivisi.</p></div><button aria-label="Nuovo obiettivo" class="round" onclick="openGoalCreator()" type="button"><i data-lucide="plus"></i></button></div><div class="v164-noi-switcher" data-noi-nav></div><div class="top-level-content" id="objectives-panel-content"></div></section><section class="view v12-auto-view" id="view-auto">
-<div class="v12-page-head v164-noi-page-head"><div><div class="eyebrow">NOI · AUTO</div><h1>Auto</h1><p>Costi, manutenzione e scadenze della macchina condivisa.</p></div><button class="round v158-auto-head-edit" onclick="editVehicle((garageVehicles||[])[0]?.id||'')" aria-label="Modifica auto"><i data-lucide="ellipsis"></i></button></div>
-<div class="v164-noi-switcher" data-noi-nav></div>
+<section class="view" id="view-goals" hidden><div class="page-header v163-noi-header"><div><div class="eyebrow">SPAZIO CONDIVISO</div><h1>Noi</h1><p>Bilancio e progetti condivisi.</p></div><button aria-label="Nuovo obiettivo" class="round" onclick="openGoalCreator()" type="button"><i data-lucide="plus"></i></button></div><div class="v164-noi-switcher" aria-label="Sezioni di Noi" data-noi-nav></div><div class="top-level-content" id="goals-panel-content"></div></section><section class="view" id="view-objectives" hidden><div class="page-header v163-noi-header"><div><div class="eyebrow">NOI · OBIETTIVI</div><h1>Obiettivi</h1><p>Traguardi, fondi e piani condivisi.</p></div><button aria-label="Nuovo obiettivo" class="round" onclick="openGoalCreator()" type="button"><i data-lucide="plus"></i></button></div><div class="v164-noi-switcher" aria-label="Sezioni di Noi" data-noi-nav></div><div class="top-level-content" id="objectives-panel-content"></div></section><section class="view v12-auto-view" id="view-auto" hidden>
+<div class="v12-page-head v164-noi-page-head"><div><div class="eyebrow">NOI · AUTO</div><h1>Auto</h1><p>Spese, manutenzione e scadenze.</p></div><button class="round v158-auto-head-edit" onclick="editVehicle((garageVehicles||[])[0]?.id||'')" aria-label="Modifica auto"><i data-lucide="ellipsis"></i></button></div>
+<div class="v164-noi-switcher" aria-label="Sezioni di Noi" data-noi-nav></div>
 <div id="v12-auto-page"></div>
 </section>
-<section class="view" id="view-analytics">
+<section class="view" id="view-analytics" hidden>
 <div class="analysis-v90-header">
 <div>
 <div class="eyebrow">PATRIMONIO · EVOLUZIONE</div>
@@ -531,27 +530,19 @@
 <p class="quiet ai-v90-foot">BIL AI non conosce la tua tolleranza al rischio e non sostituisce una consulenza finanziaria personalizzata.</p>
 </div>
 </section>
-<section class="view" id="view-profile">
-<div class="page-header profile-page-header"><div><div class="eyebrow">Spazio privato</div><h1 id="profile-nav-title">Profilo</h1><p id="profile-nav-subtitle">Movimenti, patrimonio e debiti personali.</p></div></div>
+<section class="view" id="view-profile" aria-labelledby="profile-nav-title" hidden>
+<div class="page-header profile-page-header"><div><div class="eyebrow">Profilo privato</div><h1 id="profile-nav-title">Profilo</h1></div><span class="bil-profile-lock" aria-hidden="true"><i data-lucide="lock-keyhole"></i></span></div>
 <div class="profile-head"><div class="profile-avatar" id="profile-avatar">M</div><h1 id="profile-name">Marina</h1><span class="shared-badge" id="profile-privacy-badge"><i data-lucide="shield-check"></i> Profilo privato</span><p id="profile-subtitle">Situazione personale</p></div>
-<button class="v12-analysis-entry" onclick="go('analytics')"><span class="v12-analysis-icon"><i data-lucide="chart-no-axes-combined"></i></span><span><b>Analisi finanziaria</b><small>Patrimonio, andamento e suggerimenti</small></span><i data-lucide="chevron-right"></i></button>
-<div class="segmented profile-segments">
-<button class="active" onclick="setProfileSegment('overview',this)" type="button">Panoramica</button>
-<button onclick="setProfileSegment('movements',this)" type="button">Movimenti</button>
-<button onclick="setProfileSegment('wealth',this)" type="button">Patrimonio</button>
+<div class="segmented profile-segments" role="group" aria-label="Sezioni del profilo">
+<button class="active" onclick="setProfileSegment('overview',this)" aria-pressed="true" type="button">Panoramica</button>
+<button onclick="setProfileSegment('movements',this)" aria-pressed="false" type="button">Movimenti</button>
+<button onclick="setProfileSegment('wealth',this)" aria-pressed="false" type="button">Patrimonio</button>
 </div>
 <div class="segment-pane active" id="profile-overview">
-<div class="profile-overview-actions"><button onclick="profileQuickAdd('entrata')" type="button"><i data-lucide="plus-circle"></i>Entrata</button><button onclick="profileQuickAdd('spesa')" type="button"><i data-lucide="receipt-text"></i>Spesa</button><button onclick="profileQuickAdd('versamento')" type="button"><i data-lucide="piggy-bank"></i>Versamento</button></div>
-<div class="bank-sync-card" id="bank-sync-card">
-  <div class="bank-sync-icon"><i data-lucide="landmark"></i></div>
-  <div class="bank-sync-copy"><div class="eyebrow">Open Banking</div><h3>Revolut</h3><p id="bank-sync-status">Non collegato</p></div>
-  <div class="bank-sync-actions"><button id="bank-connect-btn" type="button" onclick="connectRevolut()">Collega</button><button id="bank-sync-btn" class="is-hidden" type="button" onclick="syncRevolut()">Sincronizza</button></div>
-</div>
-<div id="bank-sync-reconciliation" class="bank-sync-reconciliation" hidden></div>
 <div class="profile-wealth-hero">
 <div class="profile-wealth-top">
 <div><div class="eyebrow">Patrimonio personale</div><div class="profile-wealth-value" id="profile-assets-total">€ 0</div></div>
-<div class="profile-wealth-meta"><b id="profile-wealth-change">—</b><span>andamento disponibile</span></div>
+<div class="profile-wealth-meta"><b id="profile-wealth-change">—</b><span>Ultima variazione</span></div>
 </div>
 <div class="profile-wealth-chart"><canvas id="profileWealthTrendChart"></canvas></div>
 <details class="bil-history-data"><summary>Valori per mese</summary><table id="profile-history-table" aria-label="Storico del patrimonio personale"><thead><tr><th>Mese</th><th>Patrimonio</th><th>Origine</th></tr></thead><tbody></tbody></table></details>
@@ -584,6 +575,14 @@
 </div>
 </div>
 <button type="button" class="v12-analysis-entry" onclick="BILNav.wealthTab('debts')"><span><b>Debiti</b><small>Rate, pagamenti e passività</small></span><i data-lucide="chevron-right"></i></button>
+<button class="v12-analysis-entry" onclick="go('analytics')"><span class="v12-analysis-icon"><i data-lucide="chart-no-axes-combined"></i></span><span><b>Analisi finanziaria</b><small>Patrimonio, andamento e suggerimenti</small></span><i data-lucide="chevron-right"></i></button>
+<div class="profile-overview-actions"><button onclick="profileQuickAdd('entrata')" type="button"><i data-lucide="plus-circle"></i>Entrata</button><button onclick="profileQuickAdd('spesa')" type="button"><i data-lucide="receipt-text"></i>Spesa</button><button onclick="profileQuickAdd('versamento')" type="button"><i data-lucide="piggy-bank"></i>Versamento</button></div>
+<div class="bank-sync-card" id="bank-sync-card">
+  <div class="bank-sync-icon"><i data-lucide="landmark"></i></div>
+  <div class="bank-sync-copy"><div class="eyebrow">Open Banking</div><h3>Revolut</h3><p id="bank-sync-status">Non collegato</p></div>
+  <div class="bank-sync-actions"><button id="bank-connect-btn" type="button" onclick="connectRevolut()">Collega</button><button id="bank-sync-btn" class="is-hidden" type="button" onclick="syncRevolut()">Sincronizza</button></div>
+</div>
+<div id="bank-sync-reconciliation" class="bank-sync-reconciliation" hidden></div>
 <section class="v1620-salary-card" aria-label="Media stipendio">
 <div class="v1620-salary-head">
 <div>
@@ -606,7 +605,7 @@
 <div class="section-title"><h2>Riepilogo mensile</h2></div>
 <div class="table-wrap"><table class="data-table"><thead><tr><th>Mese</th><th>Entrate</th><th>Spese</th><th>Risparmio reale</th><th>%</th></tr></thead><tbody id="profile-month-table"></tbody></table></div>
 </div>
-<div class="segment-pane" id="profile-movements">
+<div class="segment-pane" id="profile-movements" hidden>
 <div class="profile-actions">
 <button onclick="profileQuickAdd('entrata')" type="button"><i data-lucide="circle-plus"></i>Entrata</button>
 <button onclick="profileQuickAdd('spesa')" type="button"><i data-lucide="receipt-text"></i>Spesa</button>
@@ -616,7 +615,7 @@
 <div class="card list" id="profile-income-list"></div>
 <div class="section-title"><h2>Spese</h2><small>tocca un movimento per modificarlo</small></div><div class="card list v128-movement-list" id="profile-expense-list"></div>
 </div>
-<div class="segment-pane" id="profile-wealth">
+<div class="segment-pane" id="profile-wealth" hidden>
 <div class="bil-wealth-nav" role="group" aria-label="Sezioni patrimonio">
 <button aria-pressed="true" data-wealth-section="overview" onclick="BILNav.selectWealthTab('overview')">Riepilogo</button>
 <button aria-pressed="false" data-wealth-section="etf" onclick="BILNav.selectWealthTab('etf')">ETF / PAC</button>
@@ -675,7 +674,7 @@
 <button aria-label="Movimenti" data-view="movements" onclick="go('movements',this)"><i data-lucide="list-restart"></i><span>Movimenti</span></button>
 <button aria-label="Aggiungi movimento" class="fab v162-fab" onclick="openBilQuickActions()"><i data-lucide="plus"></i><span>Aggiungi</span></button>
 <button aria-label="Noi" data-view="goals" onclick="go('goals',this)"><i data-lucide="users-round"></i><span>Noi</span></button>
-<button aria-label="Profilo" data-view="profile" id="dock-profile" onclick="go('profile',this)"><i data-lucide="circle-user-round" id="dock-profile-icon"></i><span id="dock-profile-label">Profilo</span></button>
+<button aria-label="Profilo" data-view="profile" id="dock-profile" onclick="openSelfProfile()"><i data-lucide="circle-user-round" id="dock-profile-icon"></i><span id="dock-profile-label">Profilo</span></button>
 </nav>
 <button aria-label="Nuovo movimento" class="round floating-add" onclick="openAdd('spesa')"><i data-lucide="plus"></i></button>
 <div class="overlay" id="overlay" onclick="closeSheets()"></div>
@@ -1139,7 +1138,7 @@
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.22</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.23</em></div>
 </div></section>
 
 </div></div>
@@ -1164,10 +1163,10 @@
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.22"></script>
-<script src="js/traguardi.js?v=21.8.22"></script>
-<script src="js/dashboard.js?v=21.8.22"></script>
-<script src="js/home.js?v=21.8.22"></script>
-<script src="js/chart-nav.js?v=21.8.22"></script>
+<script src="js/app.js?v=21.8.23"></script>
+<script src="js/traguardi.js?v=21.8.23"></script>
+<script src="js/dashboard.js?v=21.8.23"></script>
+<script src="js/home.js?v=21.8.23"></script>
+<script src="js/chart-nav.js?v=21.8.23"></script>
 </body>
 </html>
