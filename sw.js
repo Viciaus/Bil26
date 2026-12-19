@@ -1,10 +1,10 @@
-const BIL_VERSION='21.8.26';
-const SHELL_CACHE='bil-v21-8-26';
-const STATIC_CACHE='bil-v21-8-26-static';
+const BIL_VERSION='21.8.27';
+const SHELL_CACHE='bil-v21-8-27';
+const STATIC_CACHE='bil-v21-8-27-static';
 const CDN_CACHE='bil-v21-8-5-cdn';
 const SHELL=[
   './','./index.html','./privacy.html','./terms.html',
-  './assets/panoramica.css?v=21.8.26','./assets/traguardi.css?v=21.8.26','./js/app.js?v=21.8.26','./js/traguardi.js?v=21.8.26','./manifest.webmanifest?v=21.8.26','./assets/dashboard.css?v=21.8.26','./js/dashboard.js?v=21.8.26','./assets/home.css?v=21.8.26','./js/home.js?v=21.8.26','./assets/modern.css?v=21.8.26','./assets/air.css?v=21.8.26','./js/chart-nav.js?v=21.8.26',
+  './assets/panoramica.css?v=21.8.27','./assets/traguardi.css?v=21.8.27','./js/app.js?v=21.8.27','./js/traguardi.js?v=21.8.27','./manifest.webmanifest?v=21.8.27','./assets/dashboard.css?v=21.8.27','./js/dashboard.js?v=21.8.27','./assets/home.css?v=21.8.27','./js/home.js?v=21.8.27','./js/planning.js?v=21.8.27','./assets/modern.css?v=21.8.27','./assets/air.css?v=21.8.27','./js/chart-nav.js?v=21.8.27',
   './assets/opel-mokka-2023.png','./apple-touch-icon.png','./favicon-32.png','./icon-192.png','./icon-512.png'
 ];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(SHELL_CACHE).then(c=>c.addAll(SHELL)))});

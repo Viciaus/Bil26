@@ -71,12 +71,13 @@ function refresh(){
  if(!rows.length){const p=document.createElement('p');p.className='bd-note';p.textContent='Nessuna rilevazione disponibile.';list.append(p)}
  for(const r of rows){const b=document.createElement('button');b.type='button';b.className='bil-drill-row';const label=document.createElement('span'),value=document.createElement('strong');label.textContent=monthLabel(r.month)+' · '+snapshotQuality(r);value.textContent=eur(r.value);b.append(label,value);b.onclick=()=>historical(r.month);list.append(b)}
 }
-function movements(period='',filter='all',category='',mode='personal'){
+function movements(period='',filter='all',category='',mode='personal',scope=''){
  go('movements');
  const view=$('bil-movement-mode'),basis=$('bil-movement-basis');
  if(view)view.value=mode;
  if(basis)basis.value='competence';
  resetMovementFilters();
+ window.BILDrillScope=scope;
  const search=$('movement-search');
  if(search&&category)search.value=category;
  const chip=document.querySelector('#movement-chips [data-filter="'+filter+'"]');

@@ -3,7 +3,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"/>
-<meta content="21.8.26" name="app-version"/>
+<meta content="21.8.27" name="app-version"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="#f5f5f7" media="(prefers-color-scheme: light)" name="theme-color"/>
 <meta content="#000000" media="(prefers-color-scheme: dark)" name="theme-color"/>
@@ -17,7 +17,7 @@
 <link href="favicon-32.png" rel="icon" sizes="32x32" type="image/png"/>
 <link href="icon-192.png" rel="icon" sizes="192x192" type="image/png"/>
 <link href="icon-512.png" rel="icon" sizes="512x512" type="image/png"/>
-<link href="manifest.webmanifest?v=21.8.26" rel="manifest"/>
+<link href="manifest.webmanifest?v=21.8.27" rel="manifest"/>
 <title>Bilancio</title>
 <!-- Keep the main layout in the document so it is available at first paint. -->
 <style id="bil-base-styles">
@@ -5338,12 +5338,12 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <script src="https://unpkg.com/lucide@1.45.0/dist/umd/lucide.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
-<link href="assets/panoramica.css?v=21.8.26" rel="stylesheet"/>
-<link href="assets/traguardi.css?v=21.8.26" rel="stylesheet"/>
-<link href="assets/dashboard.css?v=21.8.26" rel="stylesheet"/>
-<link href="assets/home.css?v=21.8.26" rel="stylesheet"/>
-<link href="assets/modern.css?v=21.8.26" rel="stylesheet"/>
-<link href="assets/air.css?v=21.8.26" rel="stylesheet"/>
+<link href="assets/panoramica.css?v=21.8.27" rel="stylesheet"/>
+<link href="assets/traguardi.css?v=21.8.27" rel="stylesheet"/>
+<link href="assets/dashboard.css?v=21.8.27" rel="stylesheet"/>
+<link href="assets/home.css?v=21.8.27" rel="stylesheet"/>
+<link href="assets/modern.css?v=21.8.27" rel="stylesheet"/>
+<link href="assets/air.css?v=21.8.27" rel="stylesheet"/>
 </head>
 <body>
 <div class="app" id="app">
@@ -5402,6 +5402,7 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
     <button class="bil-text-link bil-monthly-link" type="button" onclick="openMonthlyReport()">Report mensile <i data-lucide="chevron-right"></i></button>
   </section>
   <section class="bil-surface bh-forecast" id="bh-forecast" aria-label="Previsione mensile"></section>
+  <section id="bil-payday" class="bd-sensitive" aria-label="Disponibilità fino allo stipendio"></section>
   <div class="bh-tasks">
     <button class="bil-inbox-action" type="button" id="bil-home-settlement" onclick="openDebtPanel()" hidden><i data-lucide="users-round"></i><span>Da regolare</span><strong id="bil-home-settlement-amount" data-summary-value></strong><i data-lucide="chevron-right"></i></button>
     <button class="bil-inbox-action" type="button" id="bil-home-inbox" onclick="openInbox()" hidden><i data-lucide="inbox"></i><span id="bil-home-inbox-text"></span><i data-lucide="chevron-right"></i></button>
@@ -5665,7 +5666,7 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <span hidden="" id="house-real-average-sub"></span>
 <div hidden="" id="house-category-compare"></div>
 </section>
-<section class="view" id="view-goals" hidden><div class="page-header v163-noi-header"><div><div class="eyebrow">SPAZIO CONDIVISO</div><h1>Noi</h1><p>Bilancio e progetti condivisi.</p></div><button aria-label="Nuovo obiettivo" class="round" onclick="openGoalCreator()" type="button"><i data-lucide="plus"></i></button></div><div class="v164-noi-switcher" aria-label="Sezioni di Noi" data-noi-nav></div><div class="top-level-content" id="goals-panel-content"></div></section><section class="view" id="view-objectives" hidden><div class="page-header v163-noi-header"><div><div class="eyebrow">NOI · OBIETTIVI</div><h1>Obiettivi</h1><p>Traguardi, fondi e piani condivisi.</p></div><button aria-label="Nuovo obiettivo" class="round" onclick="openGoalCreator()" type="button"><i data-lucide="plus"></i></button></div><div class="v164-noi-switcher" aria-label="Sezioni di Noi" data-noi-nav></div><div class="top-level-content" id="objectives-panel-content"></div></section><section class="view v12-auto-view" id="view-auto" hidden>
+<section class="view" id="view-goals" hidden><div class="page-header v163-noi-header"><div><div class="eyebrow">SPAZIO CONDIVISO</div><h1>Noi</h1><p>Bilancio e progetti condivisi.</p></div><button aria-label="Nuovo obiettivo" class="round" onclick="openGoalCreator()" type="button"><i data-lucide="plus"></i></button></div><div class="v164-noi-switcher" aria-label="Sezioni di Noi" data-noi-nav></div><div class="top-level-content" id="goals-panel-content"></div><section class="bil-planning-fold bd-sensitive" id="bil-house-plan" aria-label="Budget di coppia"></section></section><section class="view" id="view-objectives" hidden><div class="page-header v163-noi-header"><div><div class="eyebrow">NOI · OBIETTIVI</div><h1>Obiettivi</h1><p>Traguardi, fondi e piani condivisi.</p></div><button aria-label="Nuovo obiettivo" class="round" onclick="openGoalCreator()" type="button"><i data-lucide="plus"></i></button></div><div class="v164-noi-switcher" aria-label="Sezioni di Noi" data-noi-nav></div><div class="top-level-content" id="objectives-panel-content"></div></section><section class="view v12-auto-view" id="view-auto" hidden>
 <div class="v12-page-head v164-noi-page-head"><div><div class="eyebrow">NOI · AUTO</div><h1>Auto</h1><p>Spese, manutenzione e scadenze.</p></div><button class="round v158-auto-head-edit" onclick="editVehicle((garageVehicles||[])[0]?.id||'')" aria-label="Modifica auto"><i data-lucide="ellipsis"></i></button></div>
 <div class="v164-noi-switcher" aria-label="Sezioni di Noi" data-noi-nav></div>
 <div id="v12-auto-page"></div>
@@ -5695,7 +5696,7 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 </div>
 <div class="section-title"><h2>Composizione personale</h2></div>
 <div class="card analysis-composition v174-analysis-composition" id="analysis-personal-composition" hidden style="display:none"></div>
-<section class="bd-card" id="bd-wealth" aria-label="Attività e passività"></section><section class="bd-card bd-sensitive" id="bil-analysis-projection" aria-label="Previsione mensile"></section>
+<section class="bd-card" id="bd-wealth" aria-label="Attività e passività"></section><section class="bd-card bd-sensitive" id="bil-analysis-projection" aria-label="Previsione mensile"></section><section class="bd-card bd-sensitive" id="bil-cash-flow" aria-label="Flussi di competenza"></section><section class="bd-card bd-sensitive" id="bil-personal-budget" aria-label="Budget per tipo di spesa"></section>
 <div class="section-title"><h2>Andamento personale</h2></div>
 <div class="analysis-card wealth-history-card">
 <div class="wealth-history-head">
@@ -5783,6 +5784,7 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <div class="ai-v90-icon"><i data-lucide="brain-circuit"></i></div>
 <div><h2>Traguardi e strumenti</h2><p>Prova scenari personali o di coppia con i dati registrati in BIL.</p></div>
 </div>
+<section class="bd-card bd-sensitive" id="bil-guided-analysis" aria-label="Domande sui dati BIL"></section>
 <section class="analysis-card goal-simulator" id="goal-simulator" aria-labelledby="goal-simulator-title">
   <h2 id="goal-simulator-title">Simula un traguardo</h2>
   <div class="goal-controls">
@@ -6040,12 +6042,24 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
     <button data-inbox-filter="month" onclick="setInboxFilter('month')">Questo mese</button>
     <button data-inbox-filter="revolut" onclick="setInboxFilter('revolut')">Revolut</button>
   </div>
+  <div class="inbox-filters" id="bil-inbox-groups" role="group" aria-label="Stato della revisione">
+    <button data-inbox-filter="ready" onclick="setInboxFilter('ready')">Pronti <b>0</b></button>
+    <button data-inbox-filter="incomplete" onclick="setInboxFilter('incomplete')">Da classificare <b>0</b></button>
+    <button data-inbox-filter="duplicate" onclick="setInboxFilter('duplicate')">Doppioni <b>0</b></button>
+  </div>
   <div class="inbox-tools-row"><button onclick="selectVisibleInbox()">Seleziona visibili</button><button onclick="ignoreOldRevolutInbox()">Ignora storico Revolut</button></div>
 </div>
-<div class="inbox-bulk-bar is-hidden" id="inbox-bulk-bar"><b id="inbox-selected-count">0 selezionati</b><div><button onclick="ignoreSelectedInbox()">Ignora</button><button class="primary-mini" onclick="confirmSelectedInbox()">Conferma</button></div></div>
-<div id="inbox-full-list" class="inbox-list"></div>
+<div class="inbox-bulk-bar is-hidden" id="inbox-bulk-bar"><b id="inbox-selected-count">0 selezionati</b><div><button id="bil-inbox-bulk-category" onclick="BILPlanning.openBulkCategory()" hidden>Categoria</button><button onclick="ignoreSelectedInbox()">Ignora</button><button class="primary-mini" onclick="confirmSelectedInbox()">Conferma</button></div></div>
+<div id="inbox-full-list" class="inbox-list"></div><details id="bil-inbox-rules" class="bil-planning-fold" ontoggle="if(this.open)BILPlanning.renderInboxRules()"><summary>Regole per esercente</summary><div id="bil-inbox-rules-body"></div></details>
 </div>
 </div>
+<div class="sheet" id="bil-bulk-category-sheet" role="dialog" aria-modal="true" aria-labelledby="bil-bulk-title">
+ <div class="handle"></div><h3 id="bil-bulk-title">Categoria per i selezionati</h3>
+ <form class="form" onsubmit="BILPlanning.saveBulkCategory(event)">
+ <label class="field">Categoria<select id="bil-bulk-category"></select></label>
+ <label><input id="bil-bulk-rule" type="checkbox"> Ricorda la categoria per gli stessi esercenti</label>
+ <button class="primary" type="submit">Salva categorie</button>
+ </form></div>
 <div class="sheet" id="inbox-edit-sheet">
 <div class="handle"></div><h3>Verifica movimento</h3>
 <form class="form" onsubmit="saveInboxEdit(event)">
@@ -6148,6 +6162,7 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <div class="field"><label>ISIN</label><input id="investment-edit-isin" maxlength="16" required="" type="text"/></div>
 <div class="field"><label>Numero di quote</label><input id="investment-edit-shares" min="0.000001" required="" step="0.000001" type="number"/></div>
 <div class="field"><label>Prezzo di acquisto</label><input id="investment-edit-buy" min="0.000001" required="" step="0.000001" type="number"/></div>
+<div class="field"><label for="investment-edit-fee">Commissione (€)</label><input id="investment-edit-fee" min="0" max="1000000" step="0.01" type="number" inputmode="decimal"></div>
 <div class="field"><label for="investment-edit-current">Nuova quotazione manuale (facoltativa)</label><input id="investment-edit-current" min="0.000001" step="0.000001" type="number"/></div>
 <div class="field"><label>Data acquisto</label><input id="investment-edit-date" required="" type="date"/></div>
 <div class="field"><label>Profilo</label><select id="investment-edit-partner"><option>Marina</option><option>Vincenzo</option></select></div>
@@ -6211,6 +6226,7 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <div class="field"><label>ISIN</label><input aria-label="es. IE00B4L5Y983" autocomplete="off" id="investment-isin" maxlength="16" placeholder="es. IE00B4L5Y983" required="" type="text"/></div>
 <div class="field"><label>Numero di quote</label><input id="investment-shares" min="0.000001" placeholder="0" required="" step="0.000001" type="number"/></div>
 <div class="field"><label>Prezzo di acquisto per quota</label><input id="investment-buy-price" min="0.000001" placeholder="0,00" required="" step="0.000001" type="number"/></div>
+<div class="field"><label for="investment-fee">Commissione (€)</label><input id="investment-fee" min="0" max="1000000" step="0.01" type="number" inputmode="decimal"></div>
 <div class="field"><label>Data acquisto</label><input id="investment-date" required="" type="date"/></div>
 <div class="field"><label>Profilo</label><select id="investment-partner"><option>Marina</option><option>Vincenzo</option></select></div>
 <button class="primary" type="submit">Aggiungi acquisto</button>
@@ -6228,6 +6244,15 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <div class="field"><label>Divisione</label><select id="edit-split-mode" onchange="toggleEditSplit()"><option value="50">50 / 50</option><option value="payer">100% a chi paga</option><option value="custom">Personalizzata</option></select></div>
 <div class="is-hidden" id="edit-custom-split"><div class="grid2"><div class="field"><label>Marina €</label><input id="edit-split-marina" min="0" step="0.01" type="number"/></div><div class="field"><label>Vincenzo €</label><input id="edit-split-vincenzo" min="0" step="0.01" type="number"/></div></div></div>
 <div class="field"><label>Regolazione tra voi</label><select id="edit-settlement-status"><option value="pending">Da regolare</option><option value="settled">Già regolata</option></select></div>
+<details class="bil-planning-fold" id="bil-refund-details" hidden>
+ <summary>Rimborsi collegati</summary><p id="bil-refund-total"></p><ul class="bil-plan-list" id="bil-refund-rows"></ul>
+ <div id="bil-refund-add" class="bil-plan-fields">
+  <label>Importo in euro<input id="bil-refund-amount" type="number" min="0.01" step="0.01" inputmode="decimal"></label>
+  <label>Data rimborso<input id="bil-refund-date" type="date"></label>
+  <button type="button" class="secondary" onclick="BILPlanning.saveRefund()">Collega rimborso</button>
+ </div>
+ <p class="bd-note">La spesa originale rimane nel registro. Qui puoi consultare l’importo al netto dei rimborsi collegati.</p>
+ </details>
 <button class="primary" type="submit">Salva modifiche</button>
 <button class="secondary danger-btn" onclick="deleteEditedExpense()" type="button">Elimina spesa</button>
 </form>
@@ -6338,7 +6363,7 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <input id="deadline-completed" type="checkbox"/>
 </label>
 <button class="primary deadline-save-primary" type="submit"><i data-lucide="check"></i>Salva scadenza</button>
-<div class="deadline-edit-actions is-hidden" id="deadline-edit-actions">
+<div class="field"><label>Movimento condiviso da collegare<select id="deadline-linked-expense" onchange="if(this.value)document.getElementById('deadline-completed').checked=true"></select></label></div><div class="deadline-edit-actions is-hidden" id="deadline-edit-actions">
 <button onclick="exportCurrentDeadlineICS()" type="button"><i data-lucide="share"></i><span>Esporta</span></button>
 <button class="danger-soft" onclick="deleteCurrentDeadline()" type="button"><i data-lucide="trash-2"></i>Elimina</button>
 </div>
@@ -6481,13 +6506,13 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <section class="v168-settings-group"><h3>Informazioni</h3><div class="v168-settings-card">
 <a href="privacy.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="shield-check"></i></span><span><b>Privacy</b><small>Informativa sul trattamento dei dati</small></span><i data-lucide="arrow-up-right"></i></a>
 <a href="terms.html" target="_blank" rel="noopener"><span class="v168-setting-icon"><i data-lucide="file-text"></i></span><span><b>Termini</b><small>Condizioni d'uso</small></span><i data-lucide="arrow-up-right"></i></a>
-<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.26</em></div>
+<div class="v168-setting-row"><span class="v168-setting-icon"><i data-lucide="info"></i></span><span><b>Versione</b><small>BIL</small></span><em>21.8.27</em></div>
 </div></section>
 
 </div></div>
 
 <div class="fullpanel" id="panel-recurring-manager"><div class="panel-head"><button onclick="closeV105Panel('recurring-manager')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">Pianificazione</div><h2>Spese ricorrenti</h2></div><button class="text-btn" onclick="editManualRecurring()">Aggiungi</button></div><div class="panel-body"><p class="v105-intro">Crea e modifica le spese ricorrenti che vuoi pianificare. BIL non ne aggiunge automaticamente.</p><div id="v105-recurring-list"></div></div></div>
-<div class="fullpanel v1613-agenda-panel" id="panel-agenda"><div class="panel-head"><button aria-label="Chiudi agenda" onclick="closePanels()"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">NOI · AGENDA</div><h2>Agenda</h2></div><button class="text-btn" onclick="openDeadlineSheet()">Aggiungi</button></div><div class="panel-body"><div class="v1613-agenda-summary"><div><span>Impegni del mese</span><b id="v1613-agenda-count">0</b></div><div><span>Totale del mese</span><b id="v1613-agenda-total">€ 0</b></div></div><div class="v1613-agenda-cal"><div class="v1613-agenda-calhead"><button onclick="changeAgendaMonth(-1)" aria-label="Mese precedente"><i data-lucide="chevron-left"></i></button><strong id="v1613-agenda-month"></strong><button onclick="changeAgendaMonth(1)" aria-label="Mese successivo"><i data-lucide="chevron-right"></i></button></div><div class="v1613-agenda-week"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div><div class="v1613-agenda-grid" id="v1613-agenda-grid"></div></div><div class="v1613-agenda-title"><h3>Scadenze del mese</h3><small id="v1613-agenda-sub"></small></div><div class="v1613-agenda-list" id="v1613-agenda-list"></div><div class="v1613-agenda-actions"><button class="secondary" onclick="exportAllDeadlinesICS()"><i data-lucide="square-arrow-out-up-right"></i> Esporta</button><button class="primary" onclick="openDeadlineSheet()"><i data-lucide="plus"></i> Nuovo impegno</button></div></div></div><div class="fullpanel" id="panel-recurring-edit"><div class="panel-head"><button onclick="closeV105Panel('recurring-edit')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">Ricorrente</div><h2 id="v105-rec-edit-title">Nuova spesa</h2></div></div><div class="panel-body"><form class="form" onsubmit="saveManualRecurring(event)"><input id="v105-rec-id" type="hidden"><div class="field"><label>Nome</label><input id="v105-rec-name" required placeholder="es. Netflix, Assicurazione auto"></div><div class="field"><label>Importo previsto</label><input id="v105-rec-amount" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="field"><label>Tipo importo</label><select id="v105-rec-variable"><option value="fixed">Fisso</option><option value="variable">Variabile</option></select></div><div class="field"><label>Categoria</label><select id="v105-rec-cat"><option>Casa</option><option>Affitto</option><option>Utenze</option><option>Spesa alimentare</option><option>Ristorante</option><option>Auto</option><option>Trasporti</option><option>Salute</option><option>Abbonamenti</option><option>Shopping</option><option>Tempo libero</option><option>Assicurazioni</option><option>Rate</option><option>Altro</option></select></div><div class="field"><label>Ambito</label><select id="v105-rec-scope"><option value="personal">Personale</option><option value="shared">Condivisa 50/50</option></select></div><div class="field"><label>Frequenza</label><select id="v105-rec-frequency"><option value="monthly">Mensile</option><option value="bimonthly">Bimestrale</option><option value="quarterly">Trimestrale</option><option value="semiannual">Semestrale</option><option value="annual">Annuale</option></select></div><div class="field"><label>Prossima data prevista</label><input id="v105-rec-next" type="date" required></div><div class="field"><label>Modalità</label><select id="v105-rec-mode"><option value="debit">Addebito automatico</option><option value="deadline">Scadenza da pagare</option></select></div><label class="v105-check"><input id="v105-rec-paused" type="checkbox"><span>Metti in pausa</span></label><button class="primary" type="submit">Salva ricorrente</button><button class="secondary danger-btn" id="v105-rec-delete" type="button" onclick="deleteManualRecurring()">Elimina</button></form></div></div>
+<div class="fullpanel v1613-agenda-panel" id="panel-agenda"><div class="panel-head"><button aria-label="Chiudi agenda" onclick="closePanels()"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">NOI · AGENDA</div><h2>Agenda</h2></div><button class="text-btn" onclick="openDeadlineSheet()">Aggiungi</button></div><div class="panel-body"><div class="v1613-agenda-summary"><div><span>Impegni del mese</span><b id="v1613-agenda-count">0</b></div><div><span>Totale del mese</span><b id="v1613-agenda-total">€ 0</b></div></div><div class="v1613-agenda-cal"><div class="v1613-agenda-calhead"><button onclick="changeAgendaMonth(-1)" aria-label="Mese precedente"><i data-lucide="chevron-left"></i></button><strong id="v1613-agenda-month"></strong><button onclick="changeAgendaMonth(1)" aria-label="Mese successivo"><i data-lucide="chevron-right"></i></button></div><div class="v1613-agenda-week"><span>L</span><span>M</span><span>M</span><span>G</span><span>V</span><span>S</span><span>D</span></div><div class="v1613-agenda-grid" id="v1613-agenda-grid"></div></div><div class="v1613-agenda-title"><h3>Scadenze del mese</h3><small id="v1613-agenda-sub"></small></div><div class="v1613-agenda-list" id="v1613-agenda-list"></div><details id="bil-agenda-paid" class="bil-planning-fold" hidden></details><div class="v1613-agenda-actions"><button class="secondary" onclick="exportAllDeadlinesICS()"><i data-lucide="square-arrow-out-up-right"></i> Esporta</button><button class="primary" onclick="openDeadlineSheet()"><i data-lucide="plus"></i> Nuovo impegno</button></div></div></div><div class="fullpanel" id="panel-recurring-edit"><div class="panel-head"><button onclick="closeV105Panel('recurring-edit')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">Ricorrente</div><h2 id="v105-rec-edit-title">Nuova spesa</h2></div></div><div class="panel-body"><form class="form" onsubmit="saveManualRecurring(event)"><input id="v105-rec-id" type="hidden"><div class="field"><label>Nome</label><input id="v105-rec-name" required placeholder="es. Netflix, Assicurazione auto"></div><div class="field"><label>Importo previsto</label><input id="v105-rec-amount" type="number" min="0" step="0.01" inputmode="decimal"></div><div class="field"><label>Tipo importo</label><select id="v105-rec-variable"><option value="fixed">Fisso</option><option value="variable">Variabile</option></select></div><div class="field"><label>Categoria</label><select id="v105-rec-cat"><option>Casa</option><option>Affitto</option><option>Utenze</option><option>Spesa alimentare</option><option>Ristorante</option><option>Auto</option><option>Trasporti</option><option>Salute</option><option>Abbonamenti</option><option>Shopping</option><option>Tempo libero</option><option>Assicurazioni</option><option>Rate</option><option>Altro</option></select></div><div class="field"><label>Ambito</label><select id="v105-rec-scope"><option value="personal">Personale</option><option value="shared">Condivisa 50/50</option></select></div><div class="field"><label>Frequenza</label><select id="v105-rec-frequency"><option value="monthly">Mensile</option><option value="bimonthly">Bimestrale</option><option value="quarterly">Trimestrale</option><option value="semiannual">Semestrale</option><option value="annual">Annuale</option></select></div><div class="field"><label>Prossima data prevista</label><input id="v105-rec-next" type="date" required></div><div class="field"><label>Modalità</label><select id="v105-rec-mode"><option value="debit">Addebito automatico</option><option value="deadline">Scadenza da pagare</option></select></div><label class="v105-check"><input id="v105-rec-paused" type="checkbox"><span>Metti in pausa</span></label><button class="primary" type="submit">Salva ricorrente</button><button class="secondary danger-btn" id="v105-rec-delete" type="button" onclick="deleteManualRecurring()">Elimina</button></form></div></div>
 <div class="fullpanel" id="panel-garage"><div class="panel-head"><button onclick="closeV105Panel('garage')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">BIL Garage</div><h2>Auto</h2></div><button class="text-btn" onclick="editVehicle()">Aggiungi</button></div><div class="panel-body"><div id="v105-garage-list"></div></div></div>
 <div class="fullpanel" id="panel-vehicle-edit"><div class="panel-head"><button onclick="closeV105Panel('vehicle-edit')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">Garage</div><h2 id="v105-vehicle-title">Nuova auto</h2></div></div><div class="panel-body"><form class="form" onsubmit="saveVehicle(event)"><input id="v105-vehicle-id" type="hidden"><div class="field"><label>Nome auto</label><input id="v105-vehicle-name" required placeholder="es. 500X"></div><div class="field"><label>Targa (facoltativa)</label><input id="v105-vehicle-plate" maxlength="12" autocapitalize="characters"></div><div class="field"><label>Anno</label><input id="v105-vehicle-year" type="number" min="1950" max="2100"></div><div class="field"><label>Alimentazione</label><select id="v105-vehicle-fuel"><option>Benzina</option><option>Diesel</option><option>Ibrida</option><option>Plug-in hybrid</option><option>Elettrica</option><option>GPL</option><option>Metano</option><option>Altro</option></select></div><div class="field"><label>Km attuali</label><input id="v105-vehicle-km" type="number" min="0" step="1"></div><button class="primary" type="submit">Salva auto</button><button class="secondary danger-btn" id="v105-vehicle-delete" type="button" onclick="deleteVehicle()">Elimina auto</button></form></div></div>
 <div class="fullpanel" id="panel-vehicle-detail"><div class="panel-head"><button onclick="closeV105Panel('vehicle-detail')"><i data-lucide="chevron-left"></i></button><div><div class="eyebrow">Garage</div><h2 id="v105-vehicle-detail-title">Auto</h2></div><button class="text-btn" onclick="editCurrentVehicle()">Modifica</button></div><div class="panel-body"><div id="v105-vehicle-detail-body"></div></div></div>
@@ -6506,10 +6531,11 @@ html[data-theme="dark"] #view-objectives .v164-noi-switcher button.active{backgr
 <div class="login-legal"><a href="privacy.html" target="_blank" rel="noopener">Privacy</a><span>·</span><a href="terms.html" target="_blank" rel="noopener">Termini</a></div>
 </form>
 </div>
-<script src="js/app.js?v=21.8.26"></script>
-<script src="js/traguardi.js?v=21.8.26"></script>
-<script src="js/dashboard.js?v=21.8.26"></script>
-<script src="js/home.js?v=21.8.26"></script>
-<script src="js/chart-nav.js?v=21.8.26"></script>
+<script src="js/app.js?v=21.8.27"></script>
+<script src="js/traguardi.js?v=21.8.27"></script>
+<script src="js/dashboard.js?v=21.8.27"></script>
+<script src="js/planning.js?v=21.8.27"></script>
+<script src="js/home.js?v=21.8.27"></script>
+<script src="js/chart-nav.js?v=21.8.27"></script>
 </body>
 </html>

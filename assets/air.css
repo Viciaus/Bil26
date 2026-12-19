@@ -495,3 +495,37 @@ html #view-profile #profile-overview .profile-wealth-hero {
 @media(display-mode:standalone) and (max-width:480px) {
   .topbar {padding-top:calc(12px + env(safe-area-inset-top,0px))!important}
 }
+
+/* Planning and review, subordinate to the existing page headings. */
+#bil-payday {padding:2px 0 8px;border-block-start:1px solid var(--line);margin-block:5px 12px}
+#bil-payday .air-forecast-title {font-size:clamp(.875rem,3.8vw,1.08rem)}
+#bil-payday .air-forecast-number {font-size:clamp(1rem,5vw,1.65rem)}
+.bil-planning-fold {margin:14px 0;padding:10px 0;border-block-start:1px solid var(--line)}
+.bil-planning-fold[hidden],#bil-inbox-bulk-category[hidden],#bil-refund-add[hidden] {display:none!important}
+.bil-planning-fold summary,#bil-personal-budget summary {cursor:pointer;font-size:1rem;font-weight:680;min-height:44px;padding-block:10px}
+.bil-plan-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:end;gap:8px;margin:12px 0}
+.bil-plan-fields label {display:grid;gap:4px;min-width:0;font-size:.8125rem;color:var(--muted)}
+.bil-plan-fields :is(input,select) {width:100%;min-width:0;min-height:44px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--text);font:inherit;font-size:1rem}
+.bil-plan-fields button {min-height:44px}
+.bil-plan-totals {display:grid;margin:10px 0;gap:5px}
+.bil-plan-totals > div,.bil-plan-list li {display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:.875rem}
+.bil-plan-totals dd {margin:0;font-weight:680}
+.bil-plan-list {list-style:none;padding:0;margin:6px 0 12px}
+.bil-plan-list li {border-bottom:1px solid var(--line);padding:7px 0}
+.bil-plan-list strong {text-align:right;font-size:.8125rem;flex:none;max-width:52%}
+#bil-inbox-groups {margin-block:8px}
+#bil-inbox-groups button {white-space:nowrap;min-height:44px!important;font-size:clamp(.7rem,3vw,.875rem)}
+#bil-inbox-groups b {margin-inline-start:.18em;color:var(--overview-accent)}
+.bil-bridge,.bil-flow {display:grid;gap:6px;margin-block:10px}
+.bil-bridge-row,.bil-flow > * {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;width:100%;min-height:42px;text-align:left;background:transparent;color:inherit;border:0;padding:5px 0;font:inherit;font-size:.875rem}
+.bil-bridge-row strong,.bil-flow strong {white-space:nowrap;font-variant-numeric:tabular-nums}
+.bil-bridge-track,.bil-flow i {grid-column:1/-1;position:relative;height:7px;border-radius:4px;background:var(--surface2)}
+.bil-bridge-track i,.bil-flow i::after {position:absolute;inset-block:0;left:var(--offset,0%);width:var(--width);border-radius:inherit;background:var(--overview-accent)}
+.bil-bridge-track i.negative {background:var(--red)}
+.bil-bridge-track i.positive {background:var(--green)}
+.bil-flow i::after {content:""}
+#bil-guided-analysis,#bil-personal-budget,#bil-cash-flow {margin-block:15px}
+@media(min-width:900px){html[data-bil-layout="overview"] #view-home #bil-payday{grid-column:1/-1}}
+.bil-flow-ribbons {display:block;width:min(100%,360px);height:auto;margin:8px auto}
+#bil-payday[aria-label] .air-forecast-sub {line-height:1.35}
+.bil-bridge-row:focus-visible,.bil-flow button:focus-visible {outline:2px solid var(--overview-accent);outline-offset:3px}

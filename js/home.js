@@ -63,6 +63,7 @@ function forecastMargin(p){
 }
 function renderMonth(owner){
  const k=monthKey(),p=personalSavingPotential(owner,k),s=personalSavedForMonth(owner,k),forecast=forecastMargin(p);
+ window.BILPlanning?.renderPayday(owner);
  $('bh-month-title').textContent=monthLabel(k);
  $('bh-savings').innerHTML='<div><span>Risparmio effettivo</span><b>'+currency(s.total)+'</b><small>ETF '+currency(s.etf)+' · obiettivi '+currency(s.goals)+' · depositi '+currency(s.deposits)+'</small></div><button type="button" onclick="go(\'profile\')" class="bil-text-link">Dettagli <i data-lucide="chevron-right"></i></button>';
  const forecastHost=$('bh-forecast'),wasOpen=forecastHost.querySelector('details')?.open;
